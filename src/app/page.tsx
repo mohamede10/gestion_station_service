@@ -8,14 +8,15 @@ import {
   Receipt, 
   AlertTriangle, 
   ArrowUpRight, 
-  Droplets,
-  Building2,
-  Users,
-  Coins,
-  Truck,
-  TrendingDown,
-  CheckCircle2,
-  ShieldCheck
+  Droplets, 
+  Building2, 
+  Users, 
+  Coins, 
+  Truck, 
+  TrendingDown, 
+  CheckCircle2, 
+  ShieldCheck,
+  Plus
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -118,6 +119,29 @@ export default function Dashboard() {
           </Link>
         </div>
       </div>
+
+      {/* Banner explicatif si 0 station */}
+      {stations.length === 0 && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-red-950/60 via-slate-900 to-slate-900 border border-red-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-xl bg-red-600/20 text-red-400 border border-red-500/30 shrink-0">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-sm sm:text-base text-white">Aucune station dans la base de données</h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                La base de données a été réinitialisée à zéro. Déployez votre première station officielle (<strong>ST-001</strong>) pour commencer à enregistrer tournées, cuves et recettes.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/stations"
+            className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-900/40 flex items-center justify-center gap-1.5 transition shrink-0"
+          >
+            <Plus className="w-4 h-4" /> Déployer la Station ST-001
+          </Link>
+        </div>
+      )}
 
       {/* Top 4 KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -233,17 +257,28 @@ export default function Dashboard() {
           
           {/* Section: Cuves & Taux de Remplissage — Visualiseur Cylindrique */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="font-extrabold text-white text-base flex items-center gap-2">
-                <Droplets className="w-5 h-5 text-amber-400" />
-                Niveaux Cuves en Temps Réel ({filteredTanks.length} Cuves)
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <h3 className="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
+                <Droplets className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
+                <span>Niveaux Cuves en Temps Réel</span>
+                <span className="text-xs font-semibold text-slate-400">({filteredTanks.length} Cuves)</span>
               </h3>
-              <Link href="/carburants" className="text-xs font-bold text-red-400 hover:text-red-300">
+              <Link href="/carburants" className="text-xs font-bold text-red-400 hover:text-red-300 shrink-0">
                 Gérer Cuves →
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            {filteredTanks.length === 0 ? (
+              <div className="p-6 text-center bg-slate-950/60 rounded-xl border border-slate-800/80">
+                <Droplets className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-60" />
+                <p className="text-sm text-slate-400 font-semibold">Aucune cuve configurée pour le moment.</p>
+                <Link href="/stations" className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600/30 text-xs font-bold transition">
+                  <Building2 className="w-3.5 h-3.5" />
+                  Déployer une station
+                </Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               {filteredTanks.map((tank) => {
                 const fillPercentage = Math.min(100, Math.max(0, Math.round((tank.currentStock / tank.capacity) * 100)));
                 const gap = tank.physicalStock - tank.currentStock;
@@ -356,6 +391,7 @@ export default function Dashboard() {
                 );
               })}
             </div>
+            )}
           </div>
 
           {/* Section: Dernières Tournées Pompes */}

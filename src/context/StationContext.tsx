@@ -291,6 +291,7 @@ interface StationContextType {
   generateEmployeePayslip: (empId: string) => ReceiptData | null;
 
   resetAllData: () => void;
+  refreshData: () => Promise<void>;
 
   // Alertes Internes & Notifications (Pas de popups Chrome)
   alerts: SystemAlert[];
@@ -588,125 +589,145 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Synchronisation avec la base Supabase — NON DESTRUCTIVE :
-    // La BD sert uniquement à ajouter les entités absentes du localStorage.
-    // Les stocks/données modifiées en session sont TOUJOURS prioritaires (localStorage).
-    fetch('/api/stations')
-      .then(res => res.json())
-      .then(data => {
-        if (!data.success || !Array.isArray(data.stations)) return;
-
-        // Si la BD ne retourne aucune station, on garde le localStorage intact
-        if (data.stations.length === 0) return;
-
-        // Ajouter les stations BD absentes du localStorage (sans supprimer)
-        setStations(prev => {
-          const existingIds = new Set(prev.map(s => s.id));
-          const newOnes = data.stations
-            .filter((st: any) => !existingIds.has(st.id))
-            .map((st: any) => ({
-              id: st.id,
-              code: st.code,
-              name: st.name,
-              city: st.city
-            }));
-          return newOnes.length > 0 ? [...prev, ...newOnes] : prev;
-        });
-
-        const dbTanks: TankMock[] = [];
-        const dbPumps: PumpMock[] = [];
-        const dbEmployees: EmployeeMock[] = [];
-
-        data.stations.forEach((st: any) => {
-          if (st.tanks) {
-            st.tanks.forEach((t: any) => {
-              dbTanks.push({
-                id: t.id,
-                stationId: t.stationId,
-                code: t.code,
-                fuelType: t.fuelType,
-                capacity: t.capacity,
-                initialStock: t.initialStock,
-                // On garde le stock BD uniquement si > 0, sinon on laisse le localStorage gérer
-                currentStock: t.currentStock,
-                physicalStock: t.currentStock,
-                lastDipstickDate: new Date().toISOString().substring(0, 16),
-                valveStatus: t.valveStatus || 'CLOSED',
-                basculeGroup: t.basculeGroup || fuelBasculeGroup(t.fuelType),
-                suppliesPumpIds: Array.isArray(t.suppliesPumpIds) ? t.suppliesPumpIds : []
-              });
-            });
-          }
-          if (st.pumps) {
-            st.pumps.forEach((p: any) => {
-              const stationTanks: TankMock[] = st.tanks || [];
-              const n1Spec = resolveNozzleSpec(p.pistolet1, p, stationTanks, p.fuelType || 'ESSENCE');
-              const alternate = stationTanks.find((t) => fuelBasculeGroup(t.fuelType) !== fuelBasculeGroup(n1Spec.fuelType));
-              const n2Spec = resolveNozzleSpec(
-                p.pistolet2,
-                { fuelType: alternate?.fuelType || n1Spec.fuelType, tankId: alternate?.id || n1Spec.tankId, unitPrice: n1Spec.unitPrice },
-                stationTanks,
-                alternate?.fuelType || n1Spec.fuelType
-              );
-              dbPumps.push(pumpFromSpecs(
-                p.id,
-                p.stationId,
-                p.name,
-                n1Spec,
-                n2Spec
-              ));
-            });
-          }
-          if (st.employees) {
-            st.employees.forEach((e: any) => {
-              dbEmployees.push({
-                id: e.id,
-                stationId: e.stationId,
-                fullName: e.fullName,
-                jobTitle: e.jobTitle,
-                baseSalary: e.baseSalary,
-                transportAllowance: e.transportAllowance,
-                livingAllowance: e.livingAllowance,
-                housingAllowance: e.housingAllowance,
-                prime: Number(e.prime) || 0,
-                primeLabel: e.primeLabel || '',
-                shortages: 0,
-                loans: 0,
-                netSalary: (Number(e.baseSalary) || 0) + (Number(e.prime) || 0)
-              });
-            });
-          }
-        });
-
-        // Cuves : n'ajouter que les cuves absentes du localStorage
-        // Les cuves existantes conservent leur currentStock localStorage (prioritaire)
-        if (dbTanks.length > 0) {
-          setTanks(prev => {
-            const localIds = new Set(prev.map(t => t.id));
-            const additions = dbTanks.filter(t => !localIds.has(t.id));
-            return additions.length > 0 ? [...prev, ...additions] : prev;
-          });
-        }
-
-        // Pompes : même logique non-destructive
-        if (dbPumps.length > 0) {
-          setPumps(prev => {
-            const localIds = new Set(prev.map(p => p.id));
-            const additions = dbPumps.filter(p => !localIds.has(p.id));
-            return additions.length > 0 ? [...prev, ...additions] : prev;
-          });
-        }
-
-        // Employés : même logique non-destructive
-        if (dbEmployees.length > 0) {
-          setEmployees(prev => {
-            const localIds = new Set(prev.map(e => e.id));
-            const additions = dbEmployees.filter(e => !localIds.has(e.id));
-            return additions.length > 0 ? [...prev, ...additions] : prev;
-          });
-        }
-      })
-      .catch(err => console.warn('Sync stations with API (non-bloquant):', err));
+    syncWithApi(false);
   }, []);
+
+  // Synchronisation avec la base Supabase / API — NON DESTRUCTIVE :
+  // La BD sert uniquement à ajouter les entités absentes sans écraser les stocks/données en cours.
+  const syncWithApi = async (isManual = false) => {
+    try {
+      const res = await fetch('/api/stations?t=' + Date.now());
+      const data = await res.json();
+      if (!data.success || !Array.isArray(data.stations)) {
+        if (isManual) notifyInfo('Aucune mise à jour détectée.', 'Actualisation');
+        return;
+      }
+
+      // Si la BD ne retourne aucune station, on garde les données intactes
+      if (data.stations.length === 0) {
+        if (isManual) notifySuccess('Données à jour.', 'Actualisation');
+        return;
+      }
+
+      // Ajouter les stations BD absentes (sans supprimer)
+      setStations(prev => {
+        const existingIds = new Set(prev.map(s => s.id));
+        const newOnes = data.stations
+          .filter((st: any) => !existingIds.has(st.id))
+          .map((st: any) => ({
+            id: st.id,
+            code: st.code,
+            name: st.name,
+            city: st.city
+          }));
+        return newOnes.length > 0 ? [...prev, ...newOnes] : prev;
+      });
+
+      const dbTanks: TankMock[] = [];
+      const dbPumps: PumpMock[] = [];
+      const dbEmployees: EmployeeMock[] = [];
+
+      data.stations.forEach((st: any) => {
+        if (st.tanks) {
+          st.tanks.forEach((t: any) => {
+            dbTanks.push({
+              id: t.id,
+              stationId: t.stationId,
+              code: t.code,
+              fuelType: t.fuelType,
+              capacity: t.capacity,
+              initialStock: t.initialStock,
+              currentStock: t.currentStock,
+              physicalStock: t.currentStock,
+              lastDipstickDate: new Date().toISOString().substring(0, 16),
+              valveStatus: t.valveStatus || 'CLOSED',
+              basculeGroup: t.basculeGroup || fuelBasculeGroup(t.fuelType),
+              suppliesPumpIds: Array.isArray(t.suppliesPumpIds) ? t.suppliesPumpIds : []
+            });
+          });
+        }
+        if (st.pumps) {
+          st.pumps.forEach((p: any) => {
+            const stationTanks: TankMock[] = st.tanks || [];
+            const n1Spec = resolveNozzleSpec(p.pistolet1, p, stationTanks, p.fuelType || 'ESSENCE');
+            const alternate = stationTanks.find((t) => fuelBasculeGroup(t.fuelType) !== fuelBasculeGroup(n1Spec.fuelType));
+            const n2Spec = resolveNozzleSpec(
+              p.pistolet2,
+              { fuelType: alternate?.fuelType || n1Spec.fuelType, tankId: alternate?.id || n1Spec.tankId, unitPrice: n1Spec.unitPrice },
+              stationTanks,
+              alternate?.fuelType || n1Spec.fuelType
+            );
+            dbPumps.push(pumpFromSpecs(
+              p.id,
+              p.stationId,
+              p.name,
+              n1Spec,
+              n2Spec
+            ));
+          });
+        }
+        if (st.employees) {
+          st.employees.forEach((e: any) => {
+            dbEmployees.push({
+              id: e.id,
+              stationId: e.stationId,
+              fullName: e.fullName,
+              jobTitle: e.jobTitle,
+              baseSalary: e.baseSalary,
+              transportAllowance: e.transportAllowance,
+              livingAllowance: e.livingAllowance,
+              housingAllowance: e.housingAllowance,
+              prime: Number(e.prime) || 0,
+              primeLabel: e.primeLabel || '',
+              shortages: 0,
+              loans: 0,
+              netSalary: (Number(e.baseSalary) || 0) + (Number(e.prime) || 0)
+            });
+          });
+        }
+      });
+
+      // Cuves : n'ajouter que les cuves absentes du state
+      if (dbTanks.length > 0) {
+        setTanks(prev => {
+          const localIds = new Set(prev.map(t => t.id));
+          const additions = dbTanks.filter(t => !localIds.has(t.id));
+          return additions.length > 0 ? [...prev, ...additions] : prev;
+        });
+      }
+
+      // Pompes : même logique non-destructive
+      if (dbPumps.length > 0) {
+        setPumps(prev => {
+          const localIds = new Set(prev.map(p => p.id));
+          const additions = dbPumps.filter(p => !localIds.has(p.id));
+          return additions.length > 0 ? [...prev, ...additions] : prev;
+        });
+      }
+
+      // Employés : même logique non-destructive
+      if (dbEmployees.length > 0) {
+        setEmployees(prev => {
+          const localIds = new Set(prev.map(e => e.id));
+          const additions = dbEmployees.filter(e => !localIds.has(e.id));
+          return additions.length > 0 ? [...prev, ...additions] : prev;
+        });
+      }
+
+      if (isManual) {
+        notifySuccess('Données actualisées avec succès', 'Actualisation');
+      }
+    } catch (err) {
+      console.warn('Sync stations with API (non-bloquant):', err);
+      if (isManual) {
+        notifyInfo('Données synchronisées en mode local', 'Actualisation');
+      }
+    }
+  };
+
+  const refreshData = async () => {
+    await syncWithApi(true);
+  };
 
   // Sync to localStorage on change
   useEffect(() => {
@@ -2295,6 +2316,7 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
         updateEmployee,
         generateEmployeePayslip,
         resetAllData,
+        refreshData,
         // Alerts & Confirmation
         alerts,
         notify,

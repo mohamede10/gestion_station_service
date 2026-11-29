@@ -86,26 +86,26 @@ export default function LoginPage() {
       </div>
 
       {/* Left Panel – Station Image */}
-      <div className="hidden lg:flex flex-col justify-between w-[680px] shrink-0 p-0 relative z-10 border-r border-slate-800/60 overflow-hidden">
-        <img 
-          src="/kissosso.png" 
-          alt="Station TotalEnergies Kissosso" 
+      <div className="hidden lg:flex flex-col justify-between w-[1300px] shrink-0 p-0 relative z-10 border-r border-slate-800/60 overflow-hidden">
+        <img
+          src="/etscf.png"
+          alt="ETS. CAMARABA & FRERE Kissosso"
           className="w-full h-full object-cover"
         />
         {/* Overlay avec texte en bas */}
         <div className="absolute bottom-0 left-0 right-0 p-8 bg-gradient-to-t from-black/80 via-black/40 to-transparent">
           <div className="flex items-center gap-3 mb-3">
             <div className="flex items-center justify-center p-2 rounded-2xl bg-white shadow-xl shadow-black/40">
-              <img 
-                src="/Logo_TotalEnergies.webp" 
-                alt="TotalEnergies Logo" 
-                className="h-10 w-auto object-contain" 
+              <img
+                src="/logo.png"
+                alt="Logo ETS. CAMARABA ET FRER"
+                className="h-10 w-auto object-contain"
               />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-white leading-tight">
-            Station TotalEnergies<br />
-            <span className="text-red-500 text-4xl">Kissosso</span>
+            ETS. CAMARABA & FRERE<br />
+            {/* Overlay avec texte en bas  <span className="text-red-500 text-4xl">Kissosso</span>*/}
           </h2>
           <p className="text-slate-300 text-sm mt-2 opacity-80">
             Application de gestion intégrée
@@ -120,10 +120,10 @@ export default function LoginPage() {
           {/* Top Logo & Title */}
           <div className="flex flex-col items-center text-center mb-6">
             <div className="inline-flex items-center justify-center p-2.5 px-3.5 rounded-2xl bg-white shadow-xl shadow-black/30 border border-slate-700/40 mb-4">
-              <img 
-                src="/Logo_TotalEnergies.webp" 
-                alt="TotalEnergies Logo" 
-                className="h-20 w-auto object-contain" 
+              <img
+                src="/logo.png"
+                alt="Logo ETS. CAMARABA ET FRER"
+                className="h-20 w-auto object-contain"
               />
             </div>
             <h1 className="text-2xl font-extrabold text-white mb-1">Connexion</h1>

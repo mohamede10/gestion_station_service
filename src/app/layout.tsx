@@ -14,12 +14,18 @@ function MainLayout({ children }: { children: React.ReactNode }) {
   const { currentUser, isAuthReady, userRole, currentStation } = useStation();
   const pathname = usePathname();
   const router = useRouter();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
   useEffect(() => {
     if (isAuthReady && !currentUser && pathname !== '/login') {
       router.replace('/login');
     }
   }, [isAuthReady, currentUser, pathname, router]);
+
+  // Fermer automatiquement le menu mobile lors d'un changement de page
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [pathname]);
 
   // Pendant l'initialisation ou la redirection
   if (!isAuthReady || (!currentUser && pathname !== '/login')) {
@@ -40,13 +46,19 @@ function MainLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
       <SystemAlertContainer />
-      <Navbar />
+      <Navbar
+        isMobileMenuOpen={isMobileMenuOpen}
+        onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+      />
       <div className="flex flex-1">
         <Sidebar
           userRole={userRole}
           stationName={currentStation ? currentStation.name : 'VUE CONSOLIDÉE (Toutes Stations)'}
+          isOpenMobile={isMobileMenuOpen}
+          onCloseMobile={() => setIsMobileMenuOpen(false)}
+          onToggleMobile={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
         />
-        <main className="flex-1 p-4 md:p-6 overflow-y-auto w-full">
+        <main className="flex-1 p-4 md:p-6 pb-24 md:pb-6 overflow-y-auto w-full">
           {children}
         </main>
       </div>

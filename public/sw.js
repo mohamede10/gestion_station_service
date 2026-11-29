@@ -2,8 +2,8 @@ const CACHE_NAME = 'totalenergies-station-cache-v1';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
-  '/Logo_TotalEnergies.webp',
-  '/kissosso.png',
+  '/logo.png',
+  '/etscf.png',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png'
 ];

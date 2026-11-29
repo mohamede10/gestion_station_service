@@ -40,7 +40,7 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
   };
 
   const handleOpenInNewWindow = () => {
-    const logoUrl = typeof window !== 'undefined' ? `${window.location.origin}/Logo_TotalEnergies.webp` : '/Logo_TotalEnergies.webp';
+    const logoUrl = typeof window !== 'undefined' ? `${window.location.origin}/logo.png` : '/logo.png';
     const newWindow = window.open('', '_blank', 'width=850,height=950,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');
 
     if (!newWindow) {
@@ -341,7 +341,7 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200 my-auto">
-        
+
         {/* Modal Header */}
         <div className="bg-slate-950 border-b border-slate-800 px-4 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -369,14 +369,14 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
 
         {/* Printable Certificate Body */}
         <div className="p-6 bg-white text-slate-900 font-sans print:p-0 print:m-0" id="receipt-print-area">
-          
+
           {/* Station Brand Header with Logo TotalEnergies */}
           <div className="text-center border-b-2 border-red-600 pb-4 mb-4">
             <div className="flex justify-center items-center mb-2">
-              <img 
-                src="/Logo_TotalEnergies.webp" 
-                alt="Logo TotalEnergies" 
-                className="h-12 sm:h-14 w-auto object-contain drop-shadow-sm" 
+              <img
+                src="/logo.png"
+                alt="Logo TotalEnergies"
+                className="h-12 sm:h-14 w-auto object-contain drop-shadow-sm"
               />
             </div>
             <h2 className="font-black text-lg text-slate-900 uppercase tracking-tight">{data.stationName}</h2>
