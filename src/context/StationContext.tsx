@@ -315,7 +315,7 @@ interface StationContextType {
 
 const StationContext = createContext<StationContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'TOTALENERGIES_STATION_MANAGER_V7';
+const STORAGE_KEY = 'ETSCF_STATION_MANAGER_V1';
 
 // Groupe de bascule : Essence (SUPER/ESSENCE) et Gazoil partagent un point de
 // rencontre distinct. Plusieurs cuves d'un même groupe peuvent alimenter
@@ -462,7 +462,7 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     receipt: ReceiptData;
     amount?: number;
   }): GeneratedInvoiceMock => {
-    const targetStationId = data.stationId || activeStationId || (currentStation ? currentStation.id : 'stat-kissosso-001');
+    const targetStationId = data.stationId || activeStationId || (currentStation ? currentStation.id : '');
     const newInvoice: GeneratedInvoiceMock = {
       id: `inv-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
       stationId: targetStationId,
@@ -516,11 +516,6 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setIsClient(true);
     try {
-      // Nettoyage proactif de tous les anciens caches de démonstration
-      ['TOTALENERGIES_STATION_MANAGER_V6', 'TOTALENERGIES_STATION_MANAGER_V5', 'TOTALENERGIES_STATION_MANAGER_V4', 'TOTALENERGIES_STATION_MANAGER_V3', 'TOTALENERGIES_STATION_MANAGER_V2', 'TOTALENERGIES_STATION_MANAGER_V1'].forEach(k => {
-        try { localStorage.removeItem(k); } catch (_) {}
-      });
-
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -814,11 +809,11 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
 
     // 2. Fallback local pour mode hors-ligne ou compte de secours
     const user = users.find(u => u.email.toLowerCase() === trimmedEmail) || INITIAL_USERS.find(u => u.email.toLowerCase() === trimmedEmail);
-    if (user || trimmedEmail === 'admin@totalenergies.gn' || trimmedEmail === 'superadmin@totalenergies.gn') {
+    if (user || trimmedEmail === 'admin@etscf.gn' || trimmedEmail === 'superadmin@etscf.gn') {
       const validUser: UserAccountMock = user || {
         id: 'usr-admin',
         name: 'Administrateur',
-        email: 'admin@totalenergies.gn',
+        email: 'superadmin@etscf.gn',
         password: 'admin',
         role: 'SUPER_ADMIN',
         stationId: null,
@@ -2195,7 +2190,7 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
       docNumber: docNo,
       stationName: activeStationName,
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      operatorName: 'Direction Station TotalEnergies',
+      operatorName: 'Direction Station ETS. CAMARABA & FRÈRE',
       fields: [
         { label: 'Nom & Prénom de l\'Employé', value: emp.fullName },
         { label: 'Poste / Fonction', value: emp.jobTitle },
@@ -2242,12 +2237,6 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     setInvoices(INITIAL_INVOICES);
     try {
       localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem('TOTALENERGIES_STATION_MANAGER_V6');
-      localStorage.removeItem('TOTALENERGIES_STATION_MANAGER_V5');
-      localStorage.removeItem('TOTALENERGIES_STATION_MANAGER_V4');
-      localStorage.removeItem('TOTALENERGIES_STATION_MANAGER_V3');
-      localStorage.removeItem('TOTALENERGIES_STATION_MANAGER_V2');
-      localStorage.removeItem('TOTALENERGIES_STATION_MANAGER_V1');
     } catch (e) {
       console.warn('Failed to clear storage:', e);
     }

@@ -1,5 +1,5 @@
 -- ====================================================================
--- GESTION STATION-SERVICE TOTALENERGIES (PRODUCTION - DÉPART À ZÉRO)
+-- GESTION STATION-SERVICE ETS. CAMARABA & FRÈRE (PRODUCTION - DÉPART À ZÉRO)
 -- STRUCTURE COMPLÈTE SANS MONTANTS FACTICES / PRÊTE POUR SAISIE RÉELLE
 -- ====================================================================
 
@@ -305,7 +305,7 @@ CREATE TABLE "CertifiedDocument" (
 -- 5.2 Compte Super Admin (indispensable pour la première connexion)
 -- Compte unique conservé : il n'est rattaché à aucune station (stationId = NULL).
 INSERT INTO "User" ("id", "stationId", "username", "passwordHash", "fullName", "role") VALUES
-('usr-superadmin', NULL, 'superadmin@totalenergies.gn', 'admin', 'M. CAMARA (Directeur Général)', 'SUPER_ADMIN')
+('usr-superadmin', NULL, 'superadmin@etscf.gn', 'admin', 'M. CAMARA (Directeur Général)', 'SUPER_ADMIN')
 ON CONFLICT ("username") DO NOTHING;
 
 -- 5.3 à 5.5

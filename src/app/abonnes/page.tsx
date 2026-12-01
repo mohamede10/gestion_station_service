@@ -678,7 +678,7 @@ export default function AbonnesPage() {
                         setReceiptData({
                           title: 'FACTURE OFFICIELLE CERTIFIÉE ABONNÉ (CARBURANTS & FLOTTE)',
                           docNumber: docNo,
-                          stationName: currentStation ? currentStation.name : 'TotalEnergies Kissosso',
+                          stationName: currentStation ? currentStation.name : 'ETS. CAMARABA & FRÈRE',
                           timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
                           operatorName: 'Direction de la Station',
                           fields: [

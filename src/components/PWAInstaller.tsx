@@ -9,7 +9,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const MAX_PROMPT_COUNT = 3;
-const DISMISS_COUNT_KEY = 'TOTALENERGIES_PWA_DISMISS_COUNT';
+const DISMISS_COUNT_KEY = 'ETSCF_PWA_DISMISS_COUNT';
 
 declare global {
   interface Window {
@@ -54,7 +54,7 @@ export default function PWAInstaller() {
     // on lance le téléchargement immédiat du script de setup Windows
     const link = document.createElement('a');
     link.href = '/setup/installer-station.bat';
-    link.download = 'Installer-TotalEnergies-Station.bat';
+    link.download = 'Installer-ETSCF-Station.bat';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -69,7 +69,7 @@ export default function PWAInstaller() {
         navigator.serviceWorker
           .register('/sw.js')
           .then((registration) => {
-            console.log('✅ ServiceWorker PWA TotalEnergies actif:', registration.scope);
+            console.log('✅ ServiceWorker PWA ETS. CAMARABA & FRÈRE actif:', registration.scope);
           })
           .catch((err) => {
             console.warn('⚠️ Échec enregistrement ServiceWorker:', err);
@@ -212,7 +212,7 @@ export default function PWAInstaller() {
           </div>
 
           <p className="text-[11px] text-slate-300 leading-relaxed">
-            Installez <strong>TotalEnergies Station</strong> pour une utilisation directe hors-ligne, sans navigateur et en plein écran.
+            Installez <strong>ETS. CAMARABA &amp; FRÈRE</strong> pour une utilisation directe hors-ligne, sans navigateur et en plein écran.
           </p>
 
           <div className="pt-1 flex items-center gap-2">

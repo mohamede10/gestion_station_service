@@ -1,11 +1,10 @@
-const CACHE_NAME = 'totalenergies-station-cache-v1';
+const CACHE_NAME = 'etscf-station-cache-v1';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
   '/logo.png',
   '/etscf.png',
-  '/icons/icon-192x192.png',
-  '/icons/icon-512x512.png'
+  '/icons/logo.png'
 ];
 
 self.addEventListener('install', (event) => {

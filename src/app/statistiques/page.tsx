@@ -259,7 +259,7 @@ export default function StatistiquesPage() {
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
-              <BarChart2 className="w-4 h-4" /> ANALYTICS & REPORTING — TOTALENERGIES
+              <BarChart2 className="w-4 h-4" /> ANALYTICS &amp; REPORTING — ETS. CAMARABA &amp; FRÈRE
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
               Statistiques Globales & Rapports

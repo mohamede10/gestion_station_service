@@ -65,13 +65,13 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
       </div>`
       : '';
 
-    const certHash = `${Math.random().toString(36).substring(2, 10).toUpperCase()}-TE-${(data.stationName || 'STA').replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase()}`;
+    const certHash = `${Math.random().toString(36).substring(2, 10).toUpperCase()}-ETSCF-${(data.stationName || 'STA').replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase()}`;
 
     const htmlContent = `<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>${data.title} - ${data.docNumber} | TotalEnergies</title>
+  <title>${data.title} - ${data.docNumber} | ETS. CAMARABA & FRÈRE</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
     
@@ -277,7 +277,7 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
 <body>
   <div class="toolbar">
     <div class="toolbar-title">
-      <span>⛽ TotalEnergies — Document Officiel</span>
+      <span>⛽ ETS. CAMARABA & FRÈRE — Document Officiel</span>
     </div>
     <div class="toolbar-actions">
       <button class="btn btn-print" onclick="window.print()">🖨️ Imprimer / Exporter PDF</button>
@@ -287,7 +287,7 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
 
   <div class="document-card">
     <div class="logo-box">
-      <img src="${logoUrl}" alt="TotalEnergies" class="logo-img" />
+      <img src="${logoUrl}" alt="ETS. CAMARABA & FRÈRE" class="logo-img" />
       <h1 class="station-title">${data.stationName}</h1>
       <div class="doc-type">${data.title}</div>
       <div class="doc-number-badge">N° ${data.docNumber}</div>
@@ -316,7 +316,7 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
 
     <div class="signatures">
       <div class="sign-box">
-        <div class="sign-title">Visa & Cachet TotalEnergies</div>
+        <div class="sign-title">Visa & Cachet ETS. CAMARABA & FRÈRE</div>
         <div class="sign-line">Direction / Responsable Station</div>
       </div>
       <div class="sign-box">
@@ -370,12 +370,12 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
         {/* Printable Certificate Body */}
         <div className="p-6 bg-white text-slate-900 font-sans print:p-0 print:m-0" id="receipt-print-area">
 
-          {/* Station Brand Header with Logo TotalEnergies */}
+          {/* Station Brand Header with Logo ETS. CAMARABA & FRÈRE */}
           <div className="text-center border-b-2 border-red-600 pb-4 mb-4">
             <div className="flex justify-center items-center mb-2">
               <img
                 src="/logo.png"
-                alt="Logo TotalEnergies"
+                alt="Logo ETS. CAMARABA & FRÈRE"
                 className="h-12 sm:h-14 w-auto object-contain drop-shadow-sm"
               />
             </div>
@@ -429,7 +429,7 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
           {/* Security Hash & Signatures */}
           <div className="border-t border-slate-200 pt-3 flex items-center justify-between">
             <div className="text-[9px] text-slate-400 font-mono">
-              HASH CERTIFIÉ : {Math.random().toString(36).substring(2, 10).toUpperCase()}-TE-KISS
+              HASH CERTIFIÉ : {Math.random().toString(36).substring(2, 10).toUpperCase()}-ETSCF
             </div>
             <div className="flex items-center gap-1 text-emerald-600 text-xs font-bold">
               <CheckCircle2 className="w-4 h-4" /> Authentique

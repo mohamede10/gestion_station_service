@@ -414,7 +414,7 @@ export default function TelematicsPage() {
               <div className="space-y-1">
                 <h3 className="text-lg font-black text-white">Aucun réservoir trouvé pour cette sélection</h3>
                 <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  Aucune cuve configurée. Vous pouvez initialiser en un clic les cuves officielles TotalEnergies Kissosso (CUVE-01 Essence 50 000L & CUVE-02 Gazoil 60 000L).
+                  Aucune cuve configurée. Vous pouvez réinitialiser les paramètres ou déployer votre station depuis la console multi-stations.
                 </p>
               </div>
               <button
@@ -422,7 +422,7 @@ export default function TelematicsPage() {
                 className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/30 inline-flex items-center gap-2 transition-all cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
-                Initialiser les Cuves Réseau Kissosso
+                Réinitialiser l&apos;Espace Station
               </button>
             </div>
           ) : (
@@ -456,7 +456,7 @@ export default function TelematicsPage() {
                             {tank.fuelType === 'SUPER' ? 'ESSENCE' : tank.fuelType}
                           </span>
                           <span className="text-xs text-slate-400 font-semibold">
-                             {stationOfTank?.name || 'TotalEnergies Kissosso'}
+                             {stationOfTank?.name || 'ETS. CAMARABA & FRÈRE'}
                           </span>
                         </div>
                         <h3 className="text-lg font-black text-white mt-1">{tank.code}</h3>

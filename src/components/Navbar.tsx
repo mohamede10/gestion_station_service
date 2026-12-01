@@ -105,11 +105,11 @@ export default function Navbar({ isMobileMenuOpen, onToggleMobileMenu }: NavbarP
             )}
           </button>
 
-          {/* Logo TotalEnergies Badge */}
+          {/* Logo ETS. CAMARABA & FRÈRE Badge */}
           <div className="relative flex items-center justify-center p-1 sm:p-1.5 px-1.5 sm:px-2 rounded-xl bg-white shadow-md shadow-black/30 border border-slate-700/40 shrink-0">
             <img
               src="/logo.png"
-              alt="TotalEnergies"
+              alt="ETS. CAMARABA & FRÈRE"
               className="h-6 sm:h-8 w-auto object-contain shrink-0"
             />
             <span className="absolute -bottom-0.5 -right-0.5 sm:-bottom-1 sm:-right-1 flex h-2 sm:h-2.5 w-2 sm:w-2.5">
@@ -185,7 +185,7 @@ export default function Navbar({ isMobileMenuOpen, onToggleMobileMenu }: NavbarP
                 if (window.triggerPWAInstall) {
                   window.triggerPWAInstall();
                 } else {
-                  alert("Pour installer l'application directement :\n• Sur Chrome PC/Mac : Cliquez sur l'icône d'installation dans la barre d'adresse en haut à droite (ou menu ⋮ > 'Installer TotalEnergies').\n• Sur Mobile Android : Menu ⋮ > 'Installer l'application'.");
+                  alert("Pour installer l'application directement :\n• Sur Chrome PC/Mac : Cliquez sur l'icône d'installation dans la barre d'adresse en haut à droite (ou menu ⋮ > 'Installer ETS. CAMARABA & FRÈRE').\n• Sur Mobile Android : Menu ⋮ > 'Installer l'application'.");
                 }
               }
             }}

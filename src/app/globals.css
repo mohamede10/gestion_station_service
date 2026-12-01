@@ -8,11 +8,11 @@
   }
 }
 
-.total-gradient {
+.brand-gradient {
   background: linear-gradient(135deg, #E2001A 0%, #B30014 100%);
 }
 
-.total-dark-gradient {
+.brand-dark-gradient {
   background: linear-gradient(135deg, #0A192F 0%, #0F294A 100%);
 }
 

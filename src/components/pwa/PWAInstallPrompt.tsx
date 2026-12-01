@@ -63,7 +63,7 @@ export function PWAInstallPrompt() {
       } else {
         const link = document.createElement("a");
         link.href = "/setup/installer-station.bat";
-        link.download = "Installer-TotalEnergies-Station.bat";
+        link.download = "Installer-ETSCF-Station.bat";
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -97,7 +97,7 @@ export function PWAInstallPrompt() {
       // Déclenchement de l'installateur setup
       const link = document.createElement("a");
       link.href = "/setup/installer-station.bat";
-      link.download = "Installer-TotalEnergies-Station.bat";
+      link.download = "Installer-ETSCF-Station.bat";
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -125,15 +125,15 @@ export function PWAInstallPrompt() {
         <div className="flex items-start gap-3">
           <div className="flex-shrink-0">
             <img
-              src="/icons/icon-72x72.png"
-              alt="Logo TotalEnergies"
-              className="w-12 h-12 rounded-xl object-cover border border-slate-700 shadow-md"
+              src="/icons/logo.png"
+              alt="Logo ETS. CAMARABA & FRÈRE"
+              className="w-12 h-12 rounded-xl object-cover border border-slate-700 shadow-md bg-white p-1"
             />
           </div>
           <div className="flex-1">
             <div className="flex items-center justify-between">
               <h3 className="font-black text-white text-xs uppercase tracking-wide">
-                TotalEnergies Station
+                ETS. CAMARABA &amp; FRÈRE
               </h3>
               <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-950 text-red-400 border border-red-800">
                 Rappel ({dismissCount + 1}/{MAX_PROMPT_COUNT})

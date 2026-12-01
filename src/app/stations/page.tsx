@@ -215,7 +215,7 @@ export default function StationsPage() {
 
   // Personnel (Gérant & Pompistes)
   const [managerName, setManagerName] = useState('M. Barry (Gérant)');
-  const [managerEmail, setManagerEmail] = useState('gerant.kankan@totalenergies.gn');
+  const [managerEmail, setManagerEmail] = useState('gerant.station@etscf.gn');
   const [managerPassword, setManagerPassword] = useState('admin');
 
   const [pompistesList, setPompistesList] = useState<Array<{ fullName: string; baseSalary: string; prime: string; primeLabel: string }>>([
@@ -392,7 +392,7 @@ export default function StationsPage() {
           <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
             <Building2 className="w-4 h-4" /> CONSOLE DE SUPERVISION SUPER-ADMIN
           </div>
-          <h1 className="text-1xl sm:text-2xl font-black text-white tracking-tight">Réseau National des Stations TotalEnergies</h1>
+          <h1 className="text-1xl sm:text-2xl font-black text-white tracking-tight">Réseau National des Stations ETS. CAMARABA &amp; FRÈRE</h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
             Déployez de nouvelles stations-services, configurez sur mesure les cuves (Essence / Gazoil), les pompes électroniques, les comptes gérants et les équipes de pompistes.
           </p>
@@ -685,7 +685,7 @@ export default function StationsPage() {
                     <input
                       required
                       type="email"
-                      placeholder="ex: gerant.moussa@totalenergies.gn"
+                      placeholder="ex: gerant.moussa@etscf.gn"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-blue-300 font-mono outline-none focus:border-blue-500"
                       value={newUserEmail}
                       onChange={e => setNewUserEmail(e.target.value)}
@@ -1078,7 +1078,7 @@ export default function StationsPage() {
                   <Sparkles className="w-3.5 h-3.5" /> Déploiement Multi-Stations
                 </span>
                 <h2 className="text-lg sm:text-xl font-black text-white mt-0.5">
-                  Création d'une Nouvelle Station TotalEnergies
+                  Création d&apos;une Nouvelle Station ETS. CAMARABA &amp; FRÈRE
                 </h2>
               </div>
               <button
@@ -1162,7 +1162,7 @@ export default function StationsPage() {
                     <input
                       type="text"
                       required
-                      placeholder="ex: TotalEnergies Kankan Aéroport"
+                      placeholder="ex: Station ETS. CAMARABA & FRÈRE Kankan"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white font-bold text-sm outline-none focus:border-amber-500"
                       value={stationName}
                       onChange={(e) => setStationName(e.target.value)}
@@ -1506,7 +1506,7 @@ export default function StationsPage() {
                           value={managerEmail}
                           onChange={(e) => setManagerEmail(e.target.value)}
                           className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium"
-                          placeholder="ex: gerant.station@totalenergies.gn"
+                          placeholder="ex: gerant.station@etscf.gn"
                         />
                       </div>
                     </div>

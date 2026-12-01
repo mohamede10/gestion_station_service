@@ -50,7 +50,7 @@ export default function CaissePage() {
 
   // Bank Deposit Form State (Nom + Numéro de Compte Obligatoire)
   const [depositAmount, setDepositAmount] = useState<string>('25000000');
-  const [bankName, setBankName] = useState<string>('Ecobank Guinée (Agence Matoto)');
+  const [bankName, setBankName] = useState<string>('Ecobank Guinée');
   const [bankAccountNumber, setBankAccountNumber] = useState<string>('GN012 00100 00458912301 44');
   const [depositorName, setDepositorName] = useState<string>('Sidiki Souaré (CDS)');
   const [slipNumber, setSlipNumber] = useState<string>('BORD-' + Math.floor(10000 + Math.random() * 90000));
@@ -425,7 +425,7 @@ export default function CaissePage() {
                       setReceiptData({
                         title: 'BON OFFICIEL DE DÉCAISSEMENT CERTIFIÉ',
                         docNumber: docNo,
-                        stationName: currentStation ? currentStation.name : 'TotalEnergies Kissosso',
+                        stationName: currentStation ? currentStation.name : 'ETS. CAMARABA & FRÈRE',
                         timestamp: exp.timestamp,
                         operatorName: 'Direction / Caisse Station',
                         fields: [

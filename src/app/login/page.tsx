@@ -89,7 +89,7 @@ export default function LoginPage() {
       <div className="hidden lg:flex flex-col justify-between w-[1300px] shrink-0 p-0 relative z-10 border-r border-slate-800/60 overflow-hidden">
         <img
           src="/etscf.png"
-          alt="ETS. CAMARABA & FRERE Kissosso"
+          alt="ETS. CAMARABA & FRÈRE"
           className="w-full h-full object-cover"
         />
         {/* Overlay avec texte en bas */}
@@ -98,14 +98,13 @@ export default function LoginPage() {
             <div className="flex items-center justify-center p-2 rounded-2xl bg-white shadow-xl shadow-black/40">
               <img
                 src="/logo.png"
-                alt="Logo ETS. CAMARABA ET FRER"
+                alt="Logo ETS. CAMARABA & FRÈRE"
                 className="h-10 w-auto object-contain"
               />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-white leading-tight">
-            ETS. CAMARABA & FRERE<br />
-            {/* Overlay avec texte en bas  <span className="text-red-500 text-4xl">Kissosso</span>*/}
+            ETS. CAMARABA & FRÈRE
           </h2>
           <p className="text-slate-300 text-sm mt-2 opacity-80">
             Application de gestion intégrée
@@ -122,7 +121,7 @@ export default function LoginPage() {
             <div className="inline-flex items-center justify-center p-2.5 px-3.5 rounded-2xl bg-white shadow-xl shadow-black/30 border border-slate-700/40 mb-4">
               <img
                 src="/logo.png"
-                alt="Logo ETS. CAMARABA ET FRER"
+                alt="Logo ETS. CAMARABA & FRÈRE"
                 className="h-20 w-auto object-contain"
               />
             </div>
@@ -140,7 +139,7 @@ export default function LoginPage() {
                 id="login-email"
                 type="email"
                 autoComplete="email"
-                placeholder="votre.email@totalenergies.gn"
+                placeholder="votre.email@etscf.gn"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required

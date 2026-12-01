@@ -149,10 +149,10 @@ export default function Sidebar({
           <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
             <div className="flex items-center gap-2">
               <div className="p-1 px-1.5 rounded-lg bg-white shadow-sm border border-slate-700/50">
-                <img src="/logo.png" alt="TotalEnergies" className="h-6 w-auto object-contain" />
+                <img src="/logo.png" alt="ETS. CAMARABA & FRÈRE" className="h-6 w-auto object-contain" />
               </div>
               <div>
-                <span className="font-black text-white text-xs block leading-none">TotalEnergies</span>
+                <span className="font-black text-white text-xs block leading-none">ETS. CAMARABA & FRÈRE</span>
                 <span className="text-[10px] text-red-500 font-semibold">Station Service</span>
               </div>
             </div>

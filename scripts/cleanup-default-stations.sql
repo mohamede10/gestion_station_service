@@ -1,32 +1,31 @@
 -- ====================================================================
--- NETTOYAGE DES STATIONS PAR DÉFAUT
+-- NETTOYAGE DES STATIONS PAR DÉFAUT / DÉMONSTRATION
 -- --------------------------------------------------------------------
--- Supprime les 3 stations de démonstration (Kissosso, Matoto, Belle-Vue)
+-- Supprime les stations de démonstration (codes non conformes à ST-xxx)
 -- ainsi que toutes leurs données liées : cuves, pompes, produits,
 -- abonnés, employés, paiements, dépenses, documents certifiés...
 --
 -- Le compte Super Admin (stationId = NULL) est CONSERVÉ afin de pouvoir
--- se connecter. Aucune autre station n'est supprimée.
+-- se connecter. Aucune station créée au format ST-xxx n'est supprimée.
 --
 -- À exécuter dans Supabase > SQL Editor, puis recharger l'application.
 -- ====================================================================
 
 BEGIN;
 
--- 1. Identifier les stations par défaut
+-- 1. Identifier les anciennes stations de démonstration
 CREATE TEMP TABLE default_station_ids ON COMMIT DROP AS
 SELECT id
 FROM "Station"
-WHERE "code" IN ('KISSOSSO', 'MATOTO', 'BELLEVUE', 'stat-kissosso-001', 'stat-matoto-002', 'stat-bellevue-003')
-   OR "id" IN ('stat-kissosso-001', 'stat-matoto-002', 'stat-bellevue-003')
-   OR "name" IN ('TotalEnergies Kissosso', 'TotalEnergies Matoto', 'TotalEnergies Belle-Vue');
+WHERE "code" !~ '^ST-[0-9]+$';
 
 -- 2. Identifier les utilisateurs rattachés à ces stations
 CREATE TEMP TABLE default_user_ids ON COMMIT DROP AS
 SELECT id
 FROM "User"
 WHERE "stationId" IN (SELECT id FROM default_station_ids)
-  AND "username" <> 'superadmin@totalenergies.gn';
+  AND "role" <> 'SUPER_ADMIN'
+  AND "username" <> 'superadmin@etscf.gn';
 
 -- 3. Supprimer les écritures comptables saisies par ces utilisateurs
 --    (la contrainte User -> Payment/Expense n'est pas en cascade)

@@ -70,15 +70,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr">
       <head>
-        <title>TotalEnergies - Gestion Station-Service (Kissosso)</title>
-        <meta name="description" content="Application Web & Mobile de Gestion Intégrée Multi-Stations TotalEnergies" />
+        <title>ETS. CAMARABA &amp; FRÈRE - Gestion Station-Service</title>
+        <meta name="description" content="Application Web & Mobile de Gestion Intégrée Multi-Stations ETS. CAMARABA & FRÈRE" />
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#dc2626" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="TotalEnergies" />
-        <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+        <meta name="apple-mobile-web-app-title" content="ETSCF" />
+        <link rel="apple-touch-icon" href="/icons/logo.png" />
       </head>
       <body>
         <StationProvider>

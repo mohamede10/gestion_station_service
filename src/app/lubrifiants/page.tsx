@@ -120,11 +120,11 @@ export default function LubrifiantsPage() {
       <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
-            <PackageCheck className="w-4 h-4" /> MODULE LUBRIFIANTS, GAZ & BOUTIQUE TOTALENERGIES
+            <PackageCheck className="w-4 h-4" /> MODULE LUBRIFIANTS, GAZ &amp; BOUTIQUE — ETS. CAMARABA &amp; FRÈRE
           </div>
-          <h2 className="text-2xl font-black text-white">Catalogue Produits, Ventes Flash & Stocks Boutique</h2>
+          <h2 className="text-2xl font-black text-white">Catalogue Produits, Ventes Flash &amp; Stocks Boutique</h2>
           <p className="text-xs text-slate-400 mt-1">
-            Gamme Quartz, Rubia, bouteilles de gaz TotalEnergies, fûts en vrac avec suivi des stocks et encaissements.
+            Huiles moteur, lubrifiants, bouteilles de gaz, fûts en vrac avec suivi des stocks et encaissements.
           </p>
         </div>
 
@@ -301,7 +301,7 @@ export default function LubrifiantsPage() {
                 <input
                   type="text"
                   required
-                  placeholder="ex: QUARTZ INEO MC3 5W-30"
+                  placeholder="ex: HUILE MOTEUR 5W-30 5L"
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-bold outline-none focus:border-emerald-500"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}

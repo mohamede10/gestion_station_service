@@ -1,4 +1,4 @@
-# Guide de Fonctionnement — Application TotalEnergies Station Manager V2
+# Guide de Fonctionnement — Application ETS. CAMARABA & FRÈRE Station Manager V2
 
 L'application a été entièrement développée et configurée pour répondre à toutes les exigences opérationnelles avant la connexion finale de la base de données PostgreSQL de production.
 
@@ -53,8 +53,8 @@ L'application a été entièrement développée et configurée pour répondre à
   - Déduction automatique du crédit client ou alimentation de son compte avance.
 - **Bons de Carburant à Crédit :**
   - Enregistrement des prises de carburant par bon avec immatriculation du véhicule, nom du chauffeur, carburant et litrage servi.
-- **Facturation Officielle TotalEnergies :**
-  - Bouton **"Facture PDF"** générant le document certifié officiel avec logo TotalEnergies, date/heure certifiée, détail des débits/crédits et montant net restant dû à régler.
+- **Facturation Officielle ETS. CAMARABA & FRÈRE :**
+  - Bouton **"Facture PDF"** générant le document certifié officiel avec logo ETS. CAMARABA & FRÈRE, date/heure certifiée, détail des débits/crédits et montant net restant dû à régler.
 
 ---
 
@@ -87,13 +87,13 @@ L'application a été entièrement développée et configurée pour répondre à
   - Imputation des manquants pompistes constatés lors des clôtures de quarts.
   - Gestion des avances et prêts sur salaire.
   - Déduction automatique sur le salaire net en fin de mois.
-- **Édition du Bulletin de Paie Officiel TotalEnergies :**
+- **Édition du Bulletin de Paie Officiel ETS. CAMARABA & FRÈRE :**
   - Document certifié avec détail du brut, des déductions pour manquants, des prêts et du net à payer comptant.
 
 ---
 
 ### 5. 🛢️ Lubrifiants, Gaz & Boutique (`/lubrifiants`)
-- Catalogue des huiles TotalEnergies (Quartz 9000, Quartz 7000, Rubia S50, fûts) et bouteilles de gaz (6kg, 12kg).
+- Catalogue des huiles moteur, lubrifiants, fûts et bouteilles de gaz (6kg, 12kg).
 - Ventes flash directes avec déduction en direct du stock boutique.
 - Module de réapprovisionnement (entrées de stock).
 - Ajout de nouveaux produits au catalogue.
@@ -118,22 +118,19 @@ L'application a été entièrement développée et configurée pour répondre à
 
 Quand vous serez prêt à brancher votre serveur PostgreSQL :
 
-1. Ouvrez le fichier [.env](file:///c:/xampp/htdocs/projets/gestion_station_totalenergies_kissosso/.env) et indiquez vos identifiants :
+1. Ouvrez le fichier [.env](file:///c:/xampp/htdocs/projets/gestion_station/.env) et indiquez vos identifiants :
    ```env
-   DATABASE_URL="postgresql://utilisateur:motdepasse@localhost:5432/station_totalenergies?schema=public"
+   DATABASE_URL="postgresql://utilisateur:motdepasse@localhost:5432/station_etscf?schema=public"
    ```
 2. Appliquez les tables en base de données :
    ```bash
-   npx prisma migrate dev --name init_totalenergies
+   npx prisma migrate dev --name init_etscf
    ```
 3. L'ensemble des modèles et des relations dans `prisma/schema.prisma` est déjà préconfiguré pour correspondre exactement aux données de l'application.
 
 
-superadmin@totalenergies.gn    →  👑 Super Admin (toutes stations)
-gerant.kissosso@totalenergies.gn  →  🏢 Gérant Kissosso
-gerant.matam@totalenergies.gn  →  🏢 Gérant Matam
-cdp.kissosso@totalenergies.gn  →  ⛽ Chef de Piste
-caisse.kissosso@totalenergies.gn  →  💰 Caissière
-Comptes démo (mot de passe : admin)
-
-Nom de la base de donnees et son mot de passe : totalenerigines_kissosso 12345.TOTALENERGIES
+superadmin@etscf.gn    →  👑 Super Admin (toutes stations)
+gerant.station@etscf.gn  →  🏢 Gérant de Station
+cdp.station@etscf.gn     →  ⛽ Chef de Piste
+caisse.station@etscf.gn  →  💰 Caissière
+Compte Super Admin par défaut (mot de passe : admin)

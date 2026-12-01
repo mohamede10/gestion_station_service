@@ -47,7 +47,7 @@ export const INITIAL_USERS: UserAccountMock[] = [
   {
     id: 'usr-admin',
     name: 'Administrateur',
-    email: 'admin@totalenergies.gn',
+    email: 'superadmin@etscf.gn',
     password: 'admin',
     role: 'SUPER_ADMIN',
     stationId: null,

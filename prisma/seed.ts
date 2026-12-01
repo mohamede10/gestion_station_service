@@ -16,10 +16,10 @@ async function main() {
   console.log('🌱 Initialisation minimale (Super Admin uniquement)...');
 
   await prisma.user.upsert({
-    where: { username: 'superadmin@totalenergies.gn' },
+    where: { username: 'superadmin@etscf.gn' },
     update: {},
     create: {
-      username: 'superadmin@totalenergies.gn',
+      username: 'superadmin@etscf.gn',
       passwordHash: 'admin',
       fullName: 'M. CAMARA (Directeur Général)',
       role: Role.SUPER_ADMIN,
@@ -27,7 +27,7 @@ async function main() {
     },
   });
 
-  console.log('✅ Compte Super Admin disponible (superadmin@totalenergies.gn / admin).');
+  console.log('✅ Compte Super Admin disponible (superadmin@etscf.gn / admin).');
   console.log('ℹ️  Aucune station par défaut : créez vos stations depuis l\'application.');
 }
 

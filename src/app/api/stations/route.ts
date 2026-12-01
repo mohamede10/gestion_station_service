@@ -3,41 +3,9 @@ import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
-// Codes/identifiants des anciennes stations de démonstration.
-const LEGACY_STATION_CODES = ['KISSOSSO', 'MATOTO', 'BELLEVUE'];
-const LEGACY_STATION_IDS = ['stat-kissosso-001', 'stat-matoto-002', 'stat-bellevue-003'];
-
-let legacyCleanupDone = false;
-
-// Supprime une seule fois par processus les stations de démonstration
-// éventuellement encore présentes en base (le Super Admin est conservé).
-async function cleanupLegacyStations() {
-  if (legacyCleanupDone) return;
-  try {
-    const legacy = await prisma.station.findMany({
-      where: {
-        OR: [
-          { code: { in: LEGACY_STATION_CODES } },
-          { id: { in: LEGACY_STATION_IDS } },
-        ],
-      },
-      select: { id: true },
-    });
-    if (legacy.length > 0) {
-      await purgeStations(legacy.map((s) => s.id));
-    }
-    legacyCleanupDone = true;
-  } catch (error) {
-    // On réessaiera à la prochaine requête (base momentanément indisponible)
-    console.warn('Nettoyage des stations par défaut reporté:', error);
-  }
-}
-
 // GET: Récupère toutes les stations avec leurs cuves, pompes et employés
 export async function GET() {
   try {
-    await cleanupLegacyStations();
-
     const stations = await prisma.station.findMany({
       include: {
         tanks: true,
@@ -304,7 +272,8 @@ async function purgeStations(stationIds: string[]) {
   const users = await prisma.user.findMany({
     where: {
       stationId: { in: stationIds },
-      username: { not: 'superadmin@totalenergies.gn' },
+      role: { not: 'SUPER_ADMIN' },
+      username: { not: 'superadmin@etscf.gn' },
     },
     select: { id: true },
   });

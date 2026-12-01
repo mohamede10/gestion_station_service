@@ -115,7 +115,7 @@ export default function CarburantsPage() {
   const [deliveryNoteNo, setDeliveryNoteNo] = useState<string>(generateDeliveryNoteNumber());
   const [truckPlate, setTruckPlate] = useState<string>('RC-4412-D (Citerne 45T)');
   const [driverName, setDriverName] = useState<string>('Mohamed Camara');
-  const [supplier, setSupplier] = useState<string>('TotalEnergies Guinée - Dépôt Coronthie');
+  const [supplier, setSupplier] = useState<string>('SGP / Dépôt Pétrolier');
   const [litersDelivered, setLitersDelivered] = useState<string>('20000');
   const [deliveryOperator, setDeliveryOperator] = useState<string>('Sidiki Souaré (CDS)');
 
@@ -311,7 +311,7 @@ export default function CarburantsPage() {
       <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-red-500 uppercase tracking-wider mb-1">
-            <Fuel className="w-4 h-4" /> MODULE GESTION CARBURANTS & STOCK TOTALENERGIES
+            <Fuel className="w-4 h-4" /> MODULE GESTION CARBURANTS &amp; STOCK — ETS. CAMARABA &amp; FRÈRE
           </div>
           <h2 className="text-2xl font-black text-white">Stock Cuves, Index Pompes, Livraisons & Pertes</h2>
           <p className="text-xs text-slate-400 mt-1">
