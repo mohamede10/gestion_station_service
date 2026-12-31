@@ -38,9 +38,9 @@ export default function RHSalairesPage() {
   const [fullName, setFullName] = useState<string>('');
   const [jobTitle, setJobTitle] = useState<string>('Pompiste');
   const [baseSalary, setBaseSalary] = useState<string>('550000');
-  const [transportAllowance, setTransportAllowance] = useState<string>('80000');
-  const [livingAllowance, setLivingAllowance] = useState<string>('70000');
-  const [housingAllowance, setHousingAllowance] = useState<string>('50000');
+  const [transportAllowance, setTransportAllowance] = useState<string>('0');
+  const [livingAllowance, setLivingAllowance] = useState<string>('0');
+  const [housingAllowance, setHousingAllowance] = useState<string>('0');
   const [prime, setPrime] = useState<string>('0');
   const [primeLabel, setPrimeLabel] = useState<string>('Prime de rendement');
   // Station selection for Super Admin

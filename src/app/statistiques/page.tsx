@@ -214,7 +214,7 @@ export default function StatistiquesPage() {
   const totalLivraisons = filteredDeliv.reduce((a, d) => a + d.litersDelivered, 0);
   const totalDepenses   = filteredExp.reduce((a, e) => a + e.amount, 0);
   const totalVersements = filteredPay.reduce((a, p) => a + p.amount, 0);
-  const totalSalaires   = filteredEmps.reduce((a, e) => a + (e.baseSalary + e.transportAllowance + e.livingAllowance + e.housingAllowance), 0);
+  const totalSalaires   = filteredEmps.reduce((a, e) => a + (e.baseSalary + e.transportAllowance + e.livingAllowance + e.housingAllowance + (e.prime || 0) - (e.shortages || 0) - (e.loans || 0)), 0);
   const resultatNet     = totalRecettes - totalDepenses;
   const tauxRemplissage = filteredTanks.length > 0
     ? Math.round(filteredTanks.reduce((a, t) => a + (t.capacity > 0 ? t.currentStock / t.capacity : 0), 0) / filteredTanks.length * 100)

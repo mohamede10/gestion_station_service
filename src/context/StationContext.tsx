@@ -62,10 +62,19 @@ export interface CreateStationInput {
     fullName: string;
     email: string;
     password?: string;
+    baseSalary?: number;
+    transportAllowance?: number;
+    livingAllowance?: number;
+    housingAllowance?: number;
+    prime?: number;
+    primeLabel?: string;
   };
   pompistes?: {
     fullName: string;
     baseSalary?: number;
+    transportAllowance?: number;
+    livingAllowance?: number;
+    housingAllowance?: number;
     prime?: number;
     primeLabel?: string;
   }[];
@@ -106,7 +115,9 @@ interface StationContextType {
 
   // Station Management
   addStation: (data: CreateStationInput) => Promise<StationMock>;
+  updateStation: (stationId: string, data: { name: string; city: string; code?: string }) => Promise<void>;
   addTankToStation: (stationId: string, data: { code: string; fuelType: FuelType; capacity: number; initialStock: number }) => TankMock;
+  updateTank: (tankId: string, data: { code?: string; fuelType?: FuelType; capacity?: number; initialStock?: number; currentStock?: number }) => Promise<void>;
   addPumpToStation: (stationId: string, data: {
     name: string;
     pistolet1?: { fuelType: FuelType; tankId: string; unitPrice?: number };
@@ -984,23 +995,50 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
 
     // 4. Pompistes / Employés
     const createdEmployees: EmployeeMock[] = [];
+    if (data.manager && data.manager.fullName && ((Number(data.manager.baseSalary) || 0) > 0 || (Number(data.manager.prime) || 0) > 0 || (Number(data.manager.transportAllowance) || 0) > 0)) {
+      const baseSalary = Number(data.manager.baseSalary) || 0;
+      const transportAllowance = Number(data.manager.transportAllowance) || 0;
+      const livingAllowance = Number(data.manager.livingAllowance) || 0;
+      const housingAllowance = Number(data.manager.housingAllowance) || 0;
+      const prime = Number(data.manager.prime) || 0;
+      createdEmployees.push({
+        id: `emp-${stationId}-manager`,
+        stationId,
+        fullName: data.manager.fullName.trim(),
+        jobTitle: 'G?rant',
+        baseSalary,
+        transportAllowance,
+        livingAllowance,
+        housingAllowance,
+        prime,
+        primeLabel: data.manager.primeLabel || '',
+        shortages: 0,
+        loans: 0,
+        netSalary: baseSalary + transportAllowance + livingAllowance + housingAllowance + prime
+      });
+    }
     if (data.pompistes && data.pompistes.length > 0) {
       data.pompistes.forEach((emp, i) => {
         if (emp.fullName && emp.fullName.trim()) {
+          const baseSalary = Number(emp.baseSalary) || 0;
+          const transportAllowance = Number(emp.transportAllowance) || 0;
+          const livingAllowance = Number(emp.livingAllowance) || 0;
+          const housingAllowance = Number(emp.housingAllowance) || 0;
+          const prime = Number(emp.prime) || 0;
           createdEmployees.push({
             id: `emp-${stationId}-${i + 1}`,
             stationId: stationId,
             fullName: emp.fullName.trim(),
             jobTitle: 'Pompiste',
-            baseSalary: Number(emp.baseSalary) || 1500000,
-            transportAllowance: 150000,
-            livingAllowance: 150000,
-            housingAllowance: 200000,
-            prime: Number(emp.prime) || 0,
+            baseSalary,
+            transportAllowance,
+            livingAllowance,
+            housingAllowance,
+            prime,
             primeLabel: emp.primeLabel || '',
             shortages: 0,
             loans: 0,
-            netSalary: 2000000 + (Number(emp.prime) || 0)
+            netSalary: baseSalary + transportAllowance + livingAllowance + housingAllowance + prime
           });
         }
       });
@@ -1122,6 +1160,56 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     }
 
     return finalStation;
+  };
+
+  const updateStation = async (stationId: string, data: { name: string; city: string; code?: string }) => {
+    const name = data.name.trim();
+    const city = data.city.trim();
+    const code = (data.code || '').trim();
+    if (!name || !city) throw new Error('Le nom et la ville sont obligatoires.');
+
+    setStations(prev => prev.map(s => s.id === stationId ? { ...s, name, city, ...(code ? { code } : {}) } : s));
+    setCurrentStation(prev => prev?.id === stationId ? { ...prev, name, city, ...(code ? { code } : {}) } : prev);
+
+    try {
+      await fetch('/api/stations', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: stationId, name, city, ...(code ? { code } : {}) }),
+      });
+    } catch (e) {
+      console.warn('Failed to update station on server:', e);
+    }
+  };
+
+  const updateTank = async (tankId: string, data: { code?: string; fuelType?: FuelType; capacity?: number; initialStock?: number; currentStock?: number }) => {
+    setTanks(prev => prev.map(t => {
+      if (t.id !== tankId) return t;
+      const next: TankMock = { ...t };
+      if (data.code !== undefined) next.code = data.code.trim();
+      if (data.fuelType !== undefined) {
+        next.fuelType = data.fuelType;
+        next.basculeGroup = fuelBasculeGroup(data.fuelType);
+      }
+      if (data.capacity !== undefined) next.capacity = Number(data.capacity) || t.capacity;
+      if (data.initialStock !== undefined) next.initialStock = Number(data.initialStock) || 0;
+      if (data.currentStock !== undefined) {
+        const v = Number(data.currentStock) || 0;
+        next.currentStock = v;
+        next.physicalStock = v;
+      }
+      return next;
+    }));
+
+    try {
+      await fetch('/api/stations/tank', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: tankId, ...data }),
+      });
+    } catch (e) {
+      console.warn('Failed to update tank on server:', e);
+    }
   };
 
   const addTankToStation = (stationId: string, data: { code: string; fuelType: FuelType; capacity: number; initialStock: number }): TankMock => {
@@ -2259,7 +2347,9 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
         userRole,
         setUserRole,
         addStation,
+        updateStation,
         addTankToStation,
+        updateTank,
         addPumpToStation,
         switchTankValve,
         updateTankPumpLinks,

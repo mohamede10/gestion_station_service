@@ -63,6 +63,7 @@ export default function StationsPage() {
   const { 
     stations, 
     addStation, 
+    updateStation,
     setCurrentStation, 
     currentStation, 
     tanks, 
@@ -77,6 +78,7 @@ export default function StationsPage() {
     addSubscriber,
     deleteSubscriber,
     addTankToStation,
+    updateTank,
     addPumpToStation,
     deleteStation,
     deleteAllStations,
@@ -217,15 +219,28 @@ export default function StationsPage() {
   const [managerName, setManagerName] = useState('M. Barry (Gérant)');
   const [managerEmail, setManagerEmail] = useState('gerant.station@etscf.gn');
   const [managerPassword, setManagerPassword] = useState('admin');
+  const [managerBaseSalary, setManagerBaseSalary] = useState('1500000');
+  const [managerPrime, setManagerPrime] = useState('0');
+  const [managerPrimeLabel, setManagerPrimeLabel] = useState('Prime de rendement');
+  const [managerAllowances, setManagerAllowances] = useState('0');
 
-  const [pompistesList, setPompistesList] = useState<Array<{ fullName: string; baseSalary: string; prime: string; primeLabel: string }>>([
-    { fullName: 'Mamadou Diallo', baseSalary: '1500000', prime: '0', primeLabel: 'Prime de rendement' },
-    { fullName: 'Ousmane Camara', baseSalary: '1500000', prime: '0', primeLabel: 'Prime de rendement' }
+  const [pompistesList, setPompistesList] = useState<Array<{ fullName: string; baseSalary: string; allowances: string; prime: string; primeLabel: string }>>([
+    { fullName: 'Mamadou Diallo', baseSalary: '500000', allowances: '0', prime: '0', primeLabel: 'Prime de rendement' },
+    { fullName: 'Ousmane Camara', baseSalary: '500000', allowances: '0', prime: '0', primeLabel: 'Prime de rendement' }
   ]);
 
   // Modale Détails & Configuration d'une station existante
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
   const selectedStation = stations.find(s => s.id === selectedStationId) || null;
+  const [editingStation, setEditingStation] = useState(false);
+  const [editStationName, setEditStationName] = useState('');
+  const [editStationCity, setEditStationCity] = useState('');
+  const [editStationCode, setEditStationCode] = useState('');
+  const [editingTankId, setEditingTankId] = useState<string | null>(null);
+  const [editTankCode, setEditTankCode] = useState('');
+  const [editTankFuel, setEditTankFuel] = useState<FuelChoice>('ESSENCE');
+  const [editTankCapacity, setEditTankCapacity] = useState('');
+  const [editTankStock, setEditTankStock] = useState('');
 
   // Formulaire rapide d'ajout de cuve / pompe dans la station existante
   const [newTankCode, setNewTankCode] = useState('');
@@ -310,7 +325,11 @@ export default function StationsPage() {
         manager: managerEmail ? {
           fullName: managerName,
           email: managerEmail,
-          password: managerPassword || 'admin'
+          password: managerPassword || 'admin',
+          baseSalary: parseFloat(managerBaseSalary) || 0,
+          transportAllowance: parseFloat(managerAllowances) || 0,
+          prime: parseFloat(managerPrime) || 0,
+          primeLabel: managerPrimeLabel || 'Prime de rendement'
         } : undefined,
         pompistes: pompistesList
           .filter(p => p.fullName.trim().length > 0)
@@ -1520,9 +1539,29 @@ export default function StationsPage() {
                         className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-xs"
                       />
                     </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-slate-400 font-semibold mb-1">Salaire de base g?rant (GNF) :</label>
+                        <input type="number" value={managerBaseSalary} onChange={(e) => setManagerBaseSalary(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium" />
+                      </div>
+                      <div>
+                        <label className="block text-slate-400 font-semibold mb-1">Indemnit?s g?rant (GNF) :</label>
+                        <input type="number" value={managerAllowances} onChange={(e) => setManagerAllowances(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium" />
+                      </div>
+                      <div>
+                        <label className="block text-slate-400 font-semibold mb-1">Prime g?rant (GNF) :</label>
+                        <input type="number" value={managerPrime} onChange={(e) => setManagerPrime(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium" />
+                      </div>
+                      <div>
+                        <label className="block text-slate-400 font-semibold mb-1">Libell? prime :</label>
+                        <input type="text" value={managerPrimeLabel} onChange={(e) => setManagerPrimeLabel(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium" />
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-slate-500">Le salaire du g?rant est enregistr? ? la cr?ation (base + prime). Aucune autre prime n'est ajout?e ensuite.</p>
                   </div>
 
-                  {/* Pompistes */}
+{/* Pompistes */}
                   <div className="bg-slate-950 border border-slate-800 p-4 rounded-xl space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-sm font-bold text-white">
@@ -1534,7 +1573,7 @@ export default function StationsPage() {
                         onClick={() => {
                           setPompistesList(prev => [
                             ...prev,
-                            { fullName: `Pompiste ${prev.length + 1}`, baseSalary: '1500000', prime: '0', primeLabel: 'Prime de rendement' }
+                            { fullName: `Pompiste ${prev.length + 1}`, baseSalary: '0', allowances: '0', prime: '0', primeLabel: 'Prime de rendement' }
                           ]);
                         }}
                         className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold border border-slate-700 flex items-center gap-1"
@@ -1570,7 +1609,7 @@ export default function StationsPage() {
                               </button>
                             )}
                           </div>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <label className="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5">
                               <span className="text-[10px] text-slate-400">Salaire</span>
                               <input
@@ -1582,6 +1621,20 @@ export default function StationsPage() {
                                   setPompistesList(prev => prev.map((p, i) => i === idx ? { ...p, baseSalary: val } : p));
                                 }}
                                 className="w-full bg-transparent text-white font-mono text-xs text-right outline-none"
+                              />
+                              <span className="text-[10px] text-slate-400">GNF</span>
+                            </label>
+                            <label className="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5">
+                              <span className="text-[10px] text-slate-300">Indemnit?s</span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={(pomp as any).allowances ?? '0'}
+                                onChange={(e) => {
+                                  const val = e.target.value.replace(/[^0-9]/g, '');
+                                  setPompistesList(prev => prev.map((p, i) => i === idx ? ({ ...p, allowances: val } as any) : p));
+                                }}
+                                className="w-full bg-transparent text-slate-200 font-mono text-xs text-right outline-none"
                               />
                               <span className="text-[10px] text-slate-400">GNF</span>
                             </label>
@@ -1691,16 +1744,66 @@ export default function StationsPage() {
                 </div>
               </div>
 
-              <button
-                onClick={() => setSelectedStationId(null)}
-                className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    if (!selectedStation) return;
+                    setEditingStation((v) => !v);
+                    setEditStationName(selectedStation.name);
+                    setEditStationCity(selectedStation.city);
+                    setEditStationCode(selectedStation.code);
+                  }}
+                  className="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 transition"
+                >
+                  {editingStation ? 'Fermer' : 'Modifier'}
+                </button>
+                <button
+                  onClick={() => { setSelectedStationId(null); setEditingStation(false); setEditingTankId(null); }}
+                  className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {/* Content Tabs / Sections */}
             <div className="p-5 overflow-y-auto space-y-6 text-xs flex-1">
+
+              {editingStation && (
+                <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+                  <h3 className="font-bold text-white text-sm">Modifier la station</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <label className="space-y-1">
+                      <span className="text-slate-400">Nom</span>
+                      <input value={editStationName} onChange={(e) => setEditStationName(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-slate-400">Ville</span>
+                      <input value={editStationCity} onChange={(e) => setEditStationCity(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-slate-400">Code</span>
+                      <input value={editStationCode} onChange={(e) => setEditStationCode(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono" />
+                    </label>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      onClick={async () => {
+                        try {
+                          await updateStation(selectedStation.id, { name: editStationName, city: editStationCity, code: editStationCode });
+                          notifySuccess('Station mise à jour.');
+                          setEditingStation(false);
+                        } catch (e: any) {
+                          notifyError(e?.message || 'Mise à jour impossible.');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 transition"
+                    >
+                      Enregistrer
+                    </button>
+                  </div>
+                </div>
+              )}
               
               {/* Section 1: Cuves de cette station */}
               <div className="space-y-3">
@@ -1713,23 +1816,69 @@ export default function StationsPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {tanks.filter(t => t.stationId === selectedStation.id).map(tank => (
-                    <div key={tank.id} className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-center justify-between">
-                      <div>
-                        <div className="font-bold text-white">{tank.code}</div>
-                        <div className="text-[11px] text-slate-400">
-                          Type : <span className={(tank.fuelType === 'SUPER' || tank.fuelType === 'ESSENCE') ? 'text-red-400 font-bold' : 'text-amber-400 font-bold'}>{tank.fuelType === 'SUPER' ? 'ESSENCE' : tank.fuelType}</span> | Cap : {tank.capacity.toLocaleString('fr-FR')} L
+                    <div key={tank.id} className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-white">{tank.code}</div>
+                          <div className="text-[11px] text-slate-400">
+                            Type : <span className={(tank.fuelType === 'SUPER' || tank.fuelType === 'ESSENCE') ? 'text-red-400 font-bold' : 'text-amber-400 font-bold'}>{tank.fuelType === 'SUPER' ? 'ESSENCE' : tank.fuelType}</span> | Cap : {tank.capacity.toLocaleString('fr-FR')} L
+                          </div>
+                          <div className="text-[11px] text-emerald-400 font-mono font-bold mt-1">
+                            Stock Actuel : {tank.currentStock.toLocaleString('fr-FR')} L
+                          </div>
                         </div>
-                        <div className="text-[11px] text-emerald-400 font-mono font-bold mt-1">
-                          Stock Actuel : {tank.currentStock.toLocaleString('fr-FR')} L
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => {
+                              setEditingTankId(editingTankId === tank.id ? null : tank.id);
+                              setEditTankCode(tank.code);
+                              setEditTankFuel((tank.fuelType === 'SUPER' ? 'ESSENCE' : tank.fuelType) as FuelChoice);
+                              setEditTankCapacity(String(tank.capacity));
+                              setEditTankStock(String(tank.currentStock));
+                            }}
+                            className="p-1.5 rounded text-slate-400 hover:text-amber-400 transition"
+                            title="Modifier la cuve"
+                          >
+                            <Settings className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => deleteTank(tank.id)}
+                            className="p-1.5 rounded text-slate-500 hover:text-red-400 transition"
+                            title="Supprimer la cuve"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
-                      <button
-                        onClick={() => deleteTank(tank.id)}
-                        className="p-1.5 rounded text-slate-500 hover:text-red-400 transition"
-                        title="Supprimer la cuve"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+
+                      {editingTankId === tank.id && (
+                        <div className="mt-3 pt-3 border-t border-slate-800 grid grid-cols-2 gap-2">
+                          <input value={editTankCode} onChange={(e) => setEditTankCode(e.target.value)} className="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white" placeholder="Code" />
+                          <select value={editTankFuel} onChange={(e) => setEditTankFuel(e.target.value as FuelChoice)} className="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white">
+                            <option value="ESSENCE">ESSENCE</option>
+                            <option value="GAZOIL">GAZOIL</option>
+                          </select>
+                          <input type="number" value={editTankCapacity} onChange={(e) => setEditTankCapacity(e.target.value)} className="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white" placeholder="Capacit? (L)" />
+                          <input type="number" value={editTankStock} onChange={(e) => setEditTankStock(e.target.value)} className="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white" placeholder="Stock actuel (L)" />
+                          <div className="col-span-2 flex justify-end gap-2">
+                            <button onClick={() => setEditingTankId(null)} className="px-3 py-1.5 rounded bg-slate-800 text-slate-300">Annuler</button>
+                            <button
+                              onClick={async () => {
+                                try {
+                                  await updateTank(tank.id, { code: editTankCode, fuelType: editTankFuel, capacity: Number(editTankCapacity), currentStock: Number(editTankStock) });
+                                  notifySuccess('Cuve mise ? jour.');
+                                  setEditingTankId(null);
+                                } catch (e: any) {
+                                  notifyError(e?.message || 'Mise ? jour impossible.');
+                                }
+                              }}
+                              className="px-3 py-1.5 rounded bg-amber-500 text-slate-950 font-bold"
+                            >
+                              Enregistrer
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

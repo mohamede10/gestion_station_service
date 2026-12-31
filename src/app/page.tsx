@@ -75,7 +75,7 @@ export default function Dashboard() {
   // Total Payroll
   const totalPayrollNet = filteredEmployees.reduce((acc, emp) => {
     const totalAllowances = emp.transportAllowance + emp.livingAllowance + emp.housingAllowance;
-    return acc + (emp.baseSalary + totalAllowances - emp.shortages - emp.loans);
+    return acc + (emp.baseSalary + totalAllowances + (emp.prime || 0) - (emp.shortages || 0) - (emp.loans || 0));
   }, 0);
 
   return (

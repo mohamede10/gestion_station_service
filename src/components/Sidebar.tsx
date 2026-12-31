@@ -42,7 +42,7 @@ export default function Sidebar({
     { href: '/telematics', label: 'Cuves & Sondes IoT', icon: Radio, roles: ['SUPER_ADMIN', 'GERANT', 'CHEF_PISTE'], badge: 'LIVE' },
     { href: '/statistiques', label: 'Statistiques & Rapports', icon: BarChart2, roles: ['SUPER_ADMIN', 'GERANT'] },
     { href: '/carburants', label: 'Carburants & Pompes', icon: Fuel, roles: ['SUPER_ADMIN', 'GERANT', 'CHEF_PISTE'] },
-    { href: '/abonnes', label: 'Abonnés & Factures', icon: CreditCard, roles: ['SUPER_ADMIN', 'GERANT', 'CAISSIER', 'CHEF_PISTE'] },
+    { href: '/abonnes', label: 'Abonnés & Clients', icon: CreditCard, roles: ['SUPER_ADMIN', 'GERANT', 'CAISSIER', 'CHEF_PISTE'] },
     { href: '/caisse', label: 'Caisse & Dépenses', icon: Receipt, roles: ['SUPER_ADMIN', 'GERANT', 'CAISSIER'] },
     { href: '/factures', label: 'Historique Factures', icon: FileSpreadsheet, roles: ['SUPER_ADMIN', 'GERANT', 'CAISSIER', 'CHEF_PISTE'], badge: 'DOCS' },
     { href: '/lubrifiants', label: 'Lubrifiants & Gaz', icon: PackageCheck, roles: ['SUPER_ADMIN', 'GERANT', 'CHEF_PISTE'] },
@@ -61,7 +61,7 @@ export default function Sidebar({
   const renderNavList = (onItemClick?: () => void) => (
     <div className="flex flex-col justify-between h-full">
       <div>
-        {/* Active Station Context Banner */}
+        {/* Active Station Context Banner 
         <div className="mb-4 md:mb-6 p-3 rounded-xl bg-slate-900/90 border border-slate-800 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-16 h-16 bg-red-600/10 rounded-full blur-xl pointer-events-none"></div>
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Station Active</div>
@@ -73,7 +73,7 @@ export default function Sidebar({
             <span>Rôle :</span>
             <span className="font-semibold text-red-400">{userRole}</span>
           </div>
-        </div>
+        </div>*/}
 
         {/* Navigation Menu */}
         <nav className="space-y-1">

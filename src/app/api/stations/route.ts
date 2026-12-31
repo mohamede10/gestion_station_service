@@ -290,6 +290,38 @@ async function purgeStations(stationIds: string[]) {
   await prisma.station.deleteMany({ where: { id: { in: stationIds } } });
 }
 
+// PATCH: Met à jour une station (nom, ville, code)
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const { id, name, city, code } = body || {};
+    if (!id) {
+      return NextResponse.json({ success: false, message: 'ID de la station requis.' }, { status: 400 });
+    }
+
+    const data: any = {};
+    if (typeof name === 'string' && name.trim()) data.name = name.trim();
+    if (typeof city === 'string' && city.trim()) data.city = city.trim();
+    if (typeof code === 'string' && code.trim()) data.code = code.trim();
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json({ success: false, message: 'Aucune modification fournie.' }, { status: 400 });
+    }
+
+    const station = await prisma.station.update({ where: { id }, data });
+    return NextResponse.json({ success: true, station });
+  } catch (error: any) {
+    if (error?.code === 'P2002') {
+      return NextResponse.json({ success: false, message: 'Ce code station existe déjà.' }, { status: 409 });
+    }
+    console.error('Erreur PATCH /api/stations:', error);
+    return NextResponse.json(
+      { success: false, message: 'Erreur lors de la mise à jour de la station', error: error.message },
+      { status: 500 }
+    );
+  }
+}
+
 // DELETE: Supprime une station ou toutes les stations
 export async function DELETE(req: Request) {
   try {
