@@ -40,14 +40,14 @@ export default function Sidebar({
   const navItems = [
     { href: '/', label: 'Tableau de Bord', icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'GERANT', 'CHEF_PISTE', 'CAISSIER'] },
     { href: '/telematics', label: 'Cuves & Sondes IoT', icon: Radio, roles: ['SUPER_ADMIN', 'GERANT', 'CHEF_PISTE'], badge: 'LIVE' },
-    { href: '/statistiques', label: 'Statistiques & Rapports', icon: BarChart2, roles: ['SUPER_ADMIN', 'GERANT'] },
     { href: '/carburants', label: 'Carburants & Pompes', icon: Fuel, roles: ['SUPER_ADMIN', 'GERANT', 'CHEF_PISTE'] },
     { href: '/abonnes', label: 'Abonnés & Clients', icon: CreditCard, roles: ['SUPER_ADMIN', 'GERANT', 'CAISSIER', 'CHEF_PISTE'] },
     { href: '/caisse', label: 'Caisse & Dépenses', icon: Receipt, roles: ['SUPER_ADMIN', 'GERANT', 'CAISSIER'] },
     { href: '/factures', label: 'Historique Factures', icon: FileSpreadsheet, roles: ['SUPER_ADMIN', 'GERANT', 'CAISSIER', 'CHEF_PISTE'], badge: 'DOCS' },
     { href: '/lubrifiants', label: 'Lubrifiants & Gaz', icon: PackageCheck, roles: ['SUPER_ADMIN', 'GERANT', 'CHEF_PISTE'] },
     { href: '/rh-salaires', label: 'RH & Bulletins Paie', icon: Users, roles: ['SUPER_ADMIN', 'GERANT'] },
-    { href: '/stations', label: 'Console Multi-Stations', icon: Building2, roles: ['SUPER_ADMIN'] },
+    { href: '/statistiques', label: 'Statistiques & Rapports', icon: BarChart2, roles: ['SUPER_ADMIN', 'GERANT'] },
+    { href: '/stations', label: 'Gestion Multi-Stations', icon: Building2, roles: ['SUPER_ADMIN'] },
   ];
 
   // Raccourcis pour la barre de navigation inférieure mobile (Bottom Nav)

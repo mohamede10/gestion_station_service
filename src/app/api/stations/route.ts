@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { buildManagerEmail } from '@/lib/user-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,15 +104,19 @@ export async function POST(req: Request) {
     }
 
     // 2. Créer les cuves (première cuve de chaque groupe en service)
+    // Numérotation indépendante par carburant : CUVE 01 Essence, CUVE 01 Gazoil...
     const createdTanks: any[] = [];
+    const tankCounters: Record<string, number> = { ESSENCE: 0, GAZOIL: 0 };
     for (let i = 0; i < tanks.length; i++) {
       const t = tanks[i];
       const fuelType = toDbFuelType(t.fuelType);
       const group = basculeGroup(fuelType);
+      tankCounters[group] = (tankCounters[group] || 0) + 1;
+      const fallbackCode = `CUVE ${String(tankCounters[group]).padStart(2, '0')} - ${group}`;
       const tank = await prisma.tank.create({
         data: {
           stationId: station.id,
-          code: t.code || `CUVE 0${i + 1} - ${fuelType}`,
+          code: (t.code && String(t.code).trim()) || fallbackCode,
           fuelType,
           capacity: Number(t.capacity) || 45000,
           initialStock: Number(t.initialStock) || 0,
@@ -207,9 +212,9 @@ export async function POST(req: Request) {
       }
     }
 
-    // 4. Créer le compte Gérant si renseigné
-    if (manager && manager.email && manager.fullName) {
-      const managerUsername = manager.email.trim().toLowerCase();
+    // 4. Créer le compte Gérant si renseigné (email auto-généré si absent)
+    if (manager && manager.fullName) {
+      const managerUsername = (manager.email || '').trim().toLowerCase() || buildManagerEmail(cleanName);
       const existing = await prisma.user.findUnique({ where: { username: managerUsername } });
       if (!existing) {
         await prisma.user.create({

@@ -34,6 +34,7 @@ import {
   createNozzle
 } from '@/lib/data-mock';
 import { ReceiptData } from '@/components/ReceiptModal';
+import { buildManagerEmail } from '@/lib/user-utils';
 
 export type UserRole = 'SUPER_ADMIN' | 'GERANT' | 'CHEF_PISTE' | 'CAISSIER';
 
@@ -127,6 +128,11 @@ interface StationContextType {
     tankId?: string;
     unitPrice?: number;
   }) => PumpMock;
+  updatePump: (pumpId: string, data: {
+    name?: string;
+    nozzle1?: { fuelType?: FuelType; tankId?: string; unitPrice?: number };
+    nozzle2?: { fuelType?: FuelType; tankId?: string; unitPrice?: number };
+  }) => Promise<void>;
   switchTankValve: (tankId: string) => void;
   updateTankPumpLinks: (tankId: string, pumpIds: string[]) => void;
   deleteStation: (stationId: string) => Promise<boolean>;
@@ -149,7 +155,7 @@ interface StationContextType {
     stationName?: string | null;
   }) => UserAccountMock;
   deleteUser: (userId: string) => void;
-  updateUser: (userId: string, data: Partial<UserAccountMock>) => void;
+  updateUser: (userId: string, data: Partial<UserAccountMock>) => Promise<void>;
   deleteEmployee: (empId: string) => void;
   deleteSubscriber: (subId: string) => void;
 
@@ -720,6 +726,44 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
         });
       }
 
+      // Comptes utilisateurs : fusion non destructive avec la base (sans les mots de passe).
+      try {
+        const usersRes = await fetch('/api/users?t=' + Date.now());
+        const usersPayload = await usersRes.json().catch(() => null);
+        if (usersRes.ok && usersPayload?.success && Array.isArray(usersPayload.users)) {
+          setUsers(prev => {
+            const merged = [...prev];
+            usersPayload.users.forEach((dbUser: any) => {
+              const dbEmail = String(dbUser.email || '').toLowerCase();
+              if (!dbEmail) return;
+              const idx = merged.findIndex(u => u.email.toLowerCase() === dbEmail);
+              if (idx >= 0) {
+                merged[idx] = {
+                  ...merged[idx],
+                  name: dbUser.name || merged[idx].name,
+                  email: dbUser.email || merged[idx].email,
+                  role: dbUser.role || merged[idx].role,
+                  stationId: dbUser.stationId ?? merged[idx].stationId,
+                  stationName: dbUser.stationName ?? merged[idx].stationName,
+                };
+              } else {
+                merged.push({
+                  id: dbUser.id,
+                  name: dbUser.name,
+                  email: dbUser.email,
+                  role: dbUser.role,
+                  stationId: dbUser.stationId ?? null,
+                  stationName: dbUser.stationName ?? (dbUser.stationId ? null : 'Supervision Réseau'),
+                });
+              }
+            });
+            return merged;
+          });
+        }
+      } catch (usersErr) {
+        console.warn('Sync users with API (non-bloquant):', usersErr);
+      }
+
       if (isManual) {
         notifySuccess('Données actualisées avec succès', 'Actualisation');
       }
@@ -893,12 +937,16 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     };
 
     if (data.tanks && data.tanks.length > 0) {
+      // Numérotation indépendante par carburant : CUVE 01 Essence, CUVE 01 Gazoil...
+      const tankCounters: Record<string, number> = { ESSENCE: 0, GAZOIL: 0 };
       data.tanks.forEach((t, i) => {
         const initialStock = Number(t.initialStock) || 0;
+        const group = fuelBasculeGroup(t.fuelType);
+        tankCounters[group] = (tankCounters[group] || 0) + 1;
         pushTank({
           id: `tk-${stationId}-${i + 1}`,
           stationId: stationId,
-          code: t.code || `CUVE 0${i + 1} - ${t.fuelType}`,
+          code: (t.code || '').trim() || `CUVE ${String(tankCounters[group]).padStart(2, '0')} - ${group}`,
           fuelType: t.fuelType,
           capacity: Number(t.capacity) || 45000,
           initialStock,
@@ -908,7 +956,7 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
         });
       });
     } else {
-      // Cuves standard par défaut
+      // Cuves standard par défaut (numérotation repartant à 01 par carburant)
       pushTank({
         id: `tk-essence-${stationId}`,
         stationId: stationId,
@@ -923,7 +971,7 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
       pushTank({
         id: `tk-gazoil-${stationId}`,
         stationId: stationId,
-        code: 'CUVE 02 - GAZOIL',
+        code: 'CUVE 01 - GAZOIL',
         fuelType: 'GAZOIL',
         capacity: 45000,
         initialStock: 12000,
@@ -979,12 +1027,13 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
       });
     });
 
-    // 3. Compte Gérant si spécifié
-    if (data.manager && data.manager.email && data.manager.fullName) {
+    // 3. Compte Gérant si spécifié (email auto-généré si absent)
+    const managerEmail = (data.manager?.email || '').trim().toLowerCase() || buildManagerEmail(cleanName);
+    if (data.manager && data.manager.fullName) {
       const managerUser: UserAccountMock = {
         id: `usr-${Date.now()}`,
         name: data.manager.fullName,
-        email: data.manager.email.trim().toLowerCase(),
+        email: managerEmail,
         password: data.manager.password || 'admin',
         role: 'GERANT',
         stationId: stationId,
@@ -1073,7 +1122,9 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
               unitPrice: p.nozzle2.unitPrice
             }
           })),
-          manager: data.manager,
+          manager: data.manager
+            ? { ...data.manager, email: (data.manager.email || '').trim().toLowerCase() || buildManagerEmail(cleanName) }
+            : undefined,
           pompistes: createdEmployees.map((emp) => ({
             fullName: emp.fullName,
             baseSalary: emp.baseSalary,
@@ -1215,10 +1266,17 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
   const addTankToStation = (stationId: string, data: { code: string; fuelType: FuelType; capacity: number; initialStock: number }): TankMock => {
     const group = fuelBasculeGroup(data.fuelType);
     const hasOpenTank = tanks.some((t) => t.stationId === stationId && fuelBasculeGroup(t.fuelType) === group && t.valveStatus !== 'CLOSED');
+    let maxNumber = 0;
+    tanks.forEach((t) => {
+      if (t.stationId !== stationId || fuelBasculeGroup(t.fuelType) !== group) return;
+      const match = /CUVE\s*0*(\d+)/i.exec(t.code || '');
+      if (match) maxNumber = Math.max(maxNumber, Number(match[1]));
+    });
+    const autoCode = `CUVE ${String(maxNumber + 1).padStart(2, '0')} - ${group}`;
     const newTank: TankMock = {
       id: `tk-${stationId}-${Date.now()}`,
       stationId,
-      code: data.code,
+      code: (data.code || '').trim() || autoCode,
       fuelType: data.fuelType,
       capacity: Number(data.capacity) || 45000,
       initialStock: Number(data.initialStock) || 0,
@@ -1264,6 +1322,81 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
         : t;
     }));
     return newPump;
+  };
+
+  // Réaffecte les pistolets d'une pompe vers d'autres cuves (débrancher/raccorder).
+  const updatePump = async (pumpId: string, data: {
+    name?: string;
+    nozzle1?: { fuelType?: FuelType; tankId?: string; unitPrice?: number };
+    nozzle2?: { fuelType?: FuelType; tankId?: string; unitPrice?: number };
+  }) => {
+    const currentPump = pumps.find((p) => p.id === pumpId);
+    if (!currentPump) throw new Error('Pompe introuvable.');
+    const stationTanks = tanks.filter((t) => t.stationId === currentPump.stationId);
+
+    const buildNozzle = (nozzle: PumpNozzleMock, patch?: { fuelType?: FuelType; tankId?: string; unitPrice?: number }): PumpNozzleMock => {
+      const next = { ...nozzle };
+      if (patch?.tankId) {
+        const targetTank = stationTanks.find((t) => t.id === patch.tankId);
+        if (!targetTank) throw new Error('Cuve cible introuvable.');
+        next.tankId = targetTank.id;
+        next.fuelType = patch.fuelType || targetTank.fuelType;
+      } else if (patch?.fuelType) {
+        next.fuelType = patch.fuelType;
+      }
+      if (patch?.unitPrice !== undefined) next.unitPrice = Number(patch.unitPrice) || nozzle.unitPrice;
+      return next;
+    };
+
+    const nozzle1 = buildNozzle(currentPump.nozzle1, data.nozzle1);
+    const nozzle2 = buildNozzle(currentPump.nozzle2, data.nozzle2);
+    const updatedPump: PumpMock = {
+      ...currentPump,
+      name: (data.name ?? currentPump.name).trim() || currentPump.name,
+      nozzle1,
+      nozzle2,
+      // Miroir historique du pistolet 1.
+      tankId: nozzle1.tankId,
+      fuelType: nozzle1.fuelType,
+      unitPrice: nozzle1.unitPrice,
+    };
+
+    setPumps((prev) => prev.map((p) => p.id === pumpId ? updatedPump : p));
+    setTanks((prev) => prev.map((t) => {
+      if (t.stationId !== currentPump.stationId) return t;
+      const serves = t.id === nozzle1.tankId || t.id === nozzle2.tankId;
+      if (serves) {
+        return t.suppliesPumpIds.includes(pumpId)
+          ? t
+          : { ...t, suppliesPumpIds: [...t.suppliesPumpIds, pumpId] };
+      }
+      return t.suppliesPumpIds.includes(pumpId)
+        ? { ...t, suppliesPumpIds: t.suppliesPumpIds.filter((id) => id !== pumpId) }
+        : t;
+    }));
+
+    try {
+      await fetch('/api/stations/pump', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: pumpId,
+          name: updatedPump.name,
+          nozzle1: {
+            fuelType: nozzle1.fuelType,
+            tankId: nozzle1.tankId,
+            unitPrice: nozzle1.unitPrice,
+          },
+          nozzle2: {
+            fuelType: nozzle2.fuelType,
+            tankId: nozzle2.tankId,
+            unitPrice: nozzle2.unitPrice,
+          },
+        }),
+      });
+    } catch (e) {
+      console.warn('Failed to update pump on server:', e);
+    }
   };
 
   // Bascule manuelle : ouvrir la vanne d'une cuve ferme toutes les autres
@@ -1392,8 +1525,51 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     setUsers(prev => prev.filter(u => u.id !== userId));
   };
 
-  const updateUser = (userId: string, data: Partial<UserAccountMock>) => {
-    setUsers(prev => prev.map(u => u.id === userId ? { ...u, ...data } : u));
+  const updateUser = async (userId: string, data: Partial<UserAccountMock>) => {
+    const existing = users.find(u => u.id === userId);
+    if (!existing) throw new Error('Utilisateur introuvable.');
+
+    const nextUser: UserAccountMock = { ...existing, ...data };
+    setUsers(prev => prev.map(u => u.id === userId ? nextUser : u));
+
+    // Met à jour la session courante si l'utilisateur connecté est modifié.
+    if (currentUser && (currentUser.id === existing.id || currentUser.email.toLowerCase() === existing.email.toLowerCase())) {
+      setCurrentUser(prev => prev ? { ...prev, ...data } : prev);
+      if (data.role) setUserRole(data.role);
+    }
+
+    let apiError: string | null = null;
+    try {
+      const res = await fetch('/api/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: userId,
+          currentEmail: existing.email,
+          name: data.name,
+          email: data.email,
+          password: data.password,
+          role: data.role,
+          stationId: data.stationId,
+        }),
+      });
+      if (res.status === 400 || res.status === 409) {
+        const payload = await res.json().catch(() => null);
+        apiError = payload?.message || 'Mise à jour de l’utilisateur impossible.';
+      }
+    } catch (e) {
+      console.warn('Failed to update user on server:', e);
+    }
+
+    if (apiError) {
+      // Annule la modification locale si l'API la refuse (ex. email déjà utilisé).
+      setUsers(prev => prev.map(u => u.id === userId ? existing : u));
+      if (currentUser && (currentUser.id === existing.id || currentUser.email.toLowerCase() === existing.email.toLowerCase())) {
+        setCurrentUser(existing);
+        setUserRole(existing.role);
+      }
+      throw new Error(apiError);
+    }
   };
 
   const deleteEmployee = (empId: string) => {
@@ -2351,6 +2527,7 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
         addTankToStation,
         updateTank,
         addPumpToStation,
+        updatePump,
         switchTankValve,
         updateTankPumpLinks,
         deleteStation,

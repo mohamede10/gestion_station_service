@@ -124,9 +124,11 @@ export default function Navbar({ isMobileMenuOpen, onToggleMobileMenu }: NavbarP
               <h1 className="font-extrabold text-xs sm:text-base md:text-lg tracking-tight text-white flex items-center gap-1 truncate">
                 <span className="hidden xs:inline">Gestion</span> <span className="text-red-500 font-semibold">Station Service</span>
               </h1>
+               {/* Brand 
               <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-950/80 text-red-400 border border-red-800/50 shrink-0">
                 <Sparkles className="w-3 h-3 text-yellow-400" />Multi-Stations
               </span>
+              Text */}
             </div>
             <p className="hidden sm:flex text-xs text-slate-400 items-center gap-1 truncate">
               <Clock className="w-3 h-3 text-slate-500 shrink-0" />

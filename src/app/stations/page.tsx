@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useStation, CreateStationInput, UserRole } from '@/context/StationContext';
+import { buildManagerEmail } from '@/lib/user-utils';
 import { 
   Building2, 
   Plus, 
@@ -26,7 +27,9 @@ import {
   CreditCard,
   KeyRound,
   HardHat,
-  RotateCcw
+  RotateCcw,
+  Pencil,
+  Save
 } from 'lucide-react';
 
 type FuelChoice = 'ESSENCE' | 'GAZOIL' | 'SUPER';
@@ -59,6 +62,35 @@ function pumpDraft(
   };
 }
 
+// Groupe de rattachement d'une cuve / d'un pistolet : Essence (SUPER inclus)
+// et Gazoil. Chaque groupe possède sa propre numérotation CUVE 01, 02...
+function tankGroup(fuelType: string): 'ESSENCE' | 'GAZOIL' {
+  return fuelType === 'GAZOIL' ? 'GAZOIL' : 'ESSENCE';
+}
+
+function nextTankCode(tanks: Array<{ code: string; fuelType: string }>, fuelType: string): string {
+  const group = tankGroup(fuelType);
+  let maxNumber = 0;
+  tanks.forEach((t) => {
+    if (tankGroup(t.fuelType) !== group) return;
+    const match = /CUVE\s*0*(\d+)/i.exec(t.code || '');
+    if (match) maxNumber = Math.max(maxNumber, Number(match[1]));
+  });
+  return `CUVE ${String(maxNumber + 1).padStart(2, '0')} - ${group}`;
+}
+
+// Renumérote les codes standards "CUVE xx - ..." séparément par carburant
+// tout en laissant intactes les appellations personnalisées.
+function renumberTankCodes<T extends { code: string; fuelType: string }>(tanks: T[]): T[] {
+  const counters: Record<string, number> = { ESSENCE: 0, GAZOIL: 0 };
+  return tanks.map((tank) => {
+    const group = tankGroup(tank.fuelType);
+    counters[group] = (counters[group] || 0) + 1;
+    if (!/^CUVE\s*0*\d+\b/i.test((tank.code || '').trim())) return tank;
+    return { ...tank, code: `CUVE ${String(counters[group]).padStart(2, '0')} - ${group}` };
+  });
+}
+
 export default function StationsPage() {
   const { 
     stations, 
@@ -73,6 +105,7 @@ export default function StationsPage() {
     users,
     addUser,
     deleteUser,
+    updateUser,
     addEmployee,
     deleteEmployee,
     addSubscriber,
@@ -80,6 +113,7 @@ export default function StationsPage() {
     addTankToStation,
     updateTank,
     addPumpToStation,
+    updatePump,
     deleteStation,
     deleteAllStations,
     deleteTank,
@@ -107,20 +141,86 @@ export default function StationsPage() {
   const [newUserRole, setNewUserRole] = useState<UserRole>('GERANT');
   const [newUserStationId, setNewUserStationId] = useState(stations[0]?.id || '');
 
+  // Email des gérants auto-généré : gerant.station.<nom_station>@etscf.gn
+  useEffect(() => {
+    if (newUserRole !== 'GERANT') return;
+    const targetStation = stations.find(s => s.id === newUserStationId) || stations[0];
+    if (targetStation) {
+      setNewUserEmail(buildManagerEmail(targetStation.name));
+    }
+  }, [newUserRole, newUserStationId, stations]);
+
   const handleAddUser = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newUserName.trim() || !newUserEmail.trim()) return;
+    const targetStation = newUserRole === 'SUPER_ADMIN'
+      ? null
+      : (stations.find(s => s.id === newUserStationId) || stations[0] || null);
+    const finalEmail = newUserRole === 'GERANT' && targetStation
+      ? buildManagerEmail(targetStation.name)
+      : newUserEmail.trim().toLowerCase();
+    if (!newUserName.trim() || !finalEmail) return;
     addUser({
       name: newUserName.trim(),
-      email: newUserEmail.trim().toLowerCase(),
+      email: finalEmail,
       password: newUserPassword || 'admin',
       role: newUserRole,
-      stationId: newUserRole === 'SUPER_ADMIN' ? null : (newUserStationId || null),
+      stationId: newUserRole === 'SUPER_ADMIN' ? null : (targetStation?.id || null),
+      stationName: newUserRole === 'SUPER_ADMIN' ? 'Supervision Réseau' : (targetStation?.name || null),
     });
-    notifySuccess(`Compte "${newUserName}" créé avec succès ! Il peut maintenant se connecter.`);
+    notifySuccess(`Compte "${newUserName}" créé avec succès ! Il peut maintenant se connecter (${finalEmail}).`);
     setNewUserName('');
-    setNewUserEmail('');
+    setNewUserEmail(newUserRole === 'GERANT' && targetStation ? buildManagerEmail(targetStation.name) : '');
     setNewUserPassword('admin');
+  };
+
+  // ── Form: Modification d'un compte utilisateur ──────────────────────────────
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editUserName, setEditUserName] = useState('');
+  const [editUserEmail, setEditUserEmail] = useState('');
+  const [editUserPassword, setEditUserPassword] = useState('');
+  const [editUserRole, setEditUserRole] = useState<UserRole>('GERANT');
+  const [editUserStationId, setEditUserStationId] = useState('');
+  const [isSavingUser, setIsSavingUser] = useState(false);
+
+  const startEditUser = (user: (typeof users)[number]) => {
+    setEditingUserId(user.id);
+    setEditUserName(user.name);
+    setEditUserEmail(user.email);
+    setEditUserPassword('');
+    setEditUserRole(user.role);
+    setEditUserStationId(user.stationId || stations[0]?.id || '');
+  };
+
+  const handleSaveUser = async () => {
+    if (!editingUserId) return;
+    if (!editUserName.trim() || !editUserEmail.trim()) {
+      notifyError('Le nom et l’email sont obligatoires.');
+      return;
+    }
+    const targetStation = editUserRole === 'SUPER_ADMIN'
+      ? null
+      : (editUserStationId || stations[0]?.id || null);
+    const targetStationObj = stations.find(s => s.id === targetStation);
+    setIsSavingUser(true);
+    try {
+      await updateUser(editingUserId, {
+        name: editUserName.trim(),
+        email: editUserEmail.trim().toLowerCase(),
+        ...(editUserPassword.trim() ? { password: editUserPassword.trim() } : {}),
+        role: editUserRole,
+        stationId: targetStation,
+        stationName: editUserRole === 'SUPER_ADMIN'
+          ? 'Supervision Réseau'
+          : (targetStationObj?.name || 'Station Dédiée'),
+      });
+      notifySuccess('Compte utilisateur modifié avec succès.');
+      setEditingUserId(null);
+      setEditUserPassword('');
+    } catch (err: any) {
+      notifyError(err?.message || 'Impossible de modifier ce compte.');
+    } finally {
+      setIsSavingUser(false);
+    }
   };
 
   // ── Form: Nouveau Pompiste ───────────────────────────────────────────────────
@@ -207,7 +307,7 @@ export default function StationsPage() {
   // Cuves à créer (capacity et initialStock en string pour permettre la saisie libre)
   const [customTanks, setCustomTanks] = useState<Array<{ code: string; fuelType: 'ESSENCE' | 'GAZOIL' | 'SUPER'; capacity: string; initialStock: string }>>([
     { code: 'CUVE 01 - ESSENCE', fuelType: 'ESSENCE', capacity: '45000', initialStock: '0' },
-    { code: 'CUVE 02 - GAZOIL', fuelType: 'GAZOIL', capacity: '45000', initialStock: '0' },
+    { code: 'CUVE 01 - GAZOIL', fuelType: 'GAZOIL', capacity: '45000', initialStock: '0' },
   ]);
 
   // Pompes à créer (unitPrice en string pour permettre la saisie libre)
@@ -217,8 +317,13 @@ export default function StationsPage() {
 
   // Personnel (Gérant & Pompistes)
   const [managerName, setManagerName] = useState('M. Barry (Gérant)');
-  const [managerEmail, setManagerEmail] = useState('gerant.station@etscf.gn');
+  const [managerEmail, setManagerEmail] = useState('');
   const [managerPassword, setManagerPassword] = useState('admin');
+
+  // Email du gérant auto-généré à partir du nom de la station.
+  useEffect(() => {
+    setManagerEmail(stationName.trim() ? buildManagerEmail(stationName) : '');
+  }, [stationName]);
   const [managerBaseSalary, setManagerBaseSalary] = useState('1500000');
   const [managerPrime, setManagerPrime] = useState('0');
   const [managerPrimeLabel, setManagerPrimeLabel] = useState('Prime de rendement');
@@ -252,12 +357,12 @@ export default function StationsPage() {
   const [newPumpFuel, setNewPumpFuel] = useState<'ESSENCE' | 'GAZOIL' | 'SUPER'>('ESSENCE');
   const [newPumpTankId, setNewPumpTankId] = useState('');
 
-  // Présélections Cuves
+  // Présélections Cuves — numérotation indépendante par carburant
   const applyTankPreset = (preset: '2tanks' | '3tanks' | '4tanks') => {
     if (preset === '2tanks') {
       setCustomTanks([
         { code: 'CUVE 01 - ESSENCE', fuelType: 'ESSENCE', capacity: '45000', initialStock: '0' },
-        { code: 'CUVE 02 - GAZOIL', fuelType: 'GAZOIL', capacity: '45000', initialStock: '0' },
+        { code: 'CUVE 01 - GAZOIL', fuelType: 'GAZOIL', capacity: '45000', initialStock: '0' },
       ]);
       setCustomPumps([
         pumpDraft('Pompe 01 (2 pistolets)', 'ESSENCE', 0, 'GAZOIL', 1),
@@ -265,8 +370,8 @@ export default function StationsPage() {
     } else if (preset === '3tanks') {
       setCustomTanks([
         { code: 'CUVE 01 - ESSENCE', fuelType: 'ESSENCE', capacity: '45000', initialStock: '0' },
-        { code: 'CUVE 02 - GAZOIL', fuelType: 'GAZOIL', capacity: '45000', initialStock: '0' },
-        { code: 'CUVE 03 - GAZOIL PRO', fuelType: 'GAZOIL', capacity: '50000', initialStock: '0' },
+        { code: 'CUVE 01 - GAZOIL', fuelType: 'GAZOIL', capacity: '45000', initialStock: '0' },
+        { code: 'CUVE 02 - GAZOIL', fuelType: 'GAZOIL', capacity: '50000', initialStock: '0' },
       ]);
       setCustomPumps([
         pumpDraft('Pompe 01 (2 pistolets)', 'ESSENCE', 0, 'GAZOIL', 1),
@@ -274,16 +379,55 @@ export default function StationsPage() {
       ]);
     } else if (preset === '4tanks') {
       setCustomTanks([
-        { code: 'CUVE 01 - ESSENCE 1', fuelType: 'ESSENCE', capacity: '45000', initialStock: '0' },
-        { code: 'CUVE 02 - ESSENCE 2', fuelType: 'ESSENCE', capacity: '45000', initialStock: '0' },
-        { code: 'CUVE 03 - GAZOIL 1', fuelType: 'GAZOIL', capacity: '50000', initialStock: '0' },
-        { code: 'CUVE 04 - GAZOIL 2', fuelType: 'GAZOIL', capacity: '50000', initialStock: '0' },
+        { code: 'CUVE 01 - ESSENCE', fuelType: 'ESSENCE', capacity: '45000', initialStock: '0' },
+        { code: 'CUVE 02 - ESSENCE', fuelType: 'ESSENCE', capacity: '45000', initialStock: '0' },
+        { code: 'CUVE 01 - GAZOIL', fuelType: 'GAZOIL', capacity: '45000', initialStock: '0' },
+        { code: 'CUVE 02 - GAZOIL', fuelType: 'GAZOIL', capacity: '50000', initialStock: '0' },
       ]);
       setCustomPumps([
         pumpDraft('Pompe 01 (Essence 1 / Gazoil 1)', 'ESSENCE', 0, 'GAZOIL', 2),
         pumpDraft('Pompe 02 (Essence 2 / Gazoil 2)', 'ESSENCE', 1, 'GAZOIL', 3),
       ]);
     }
+  };
+
+  // Supprime une cuve et remappe les pistolets qui la référençaient.
+  const removeTank = (idx: number) => {
+    if (customTanks.length <= 1) return;
+    const nextTanks = renumberTankCodes(customTanks.filter((_, i) => i !== idx));
+    const remapNozzle = (nozzle: NozzleDraft): NozzleDraft => {
+      if (nozzle.tankIndex === idx) {
+        const fallback = nextTanks.findIndex((t) => tankGroup(t.fuelType) === tankGroup(nozzle.fuelType));
+        return { ...nozzle, tankIndex: fallback >= 0 ? fallback : 0 };
+      }
+      if (nozzle.tankIndex > idx) return { ...nozzle, tankIndex: nozzle.tankIndex - 1 };
+      return nozzle;
+    };
+    setCustomTanks(nextTanks);
+    setCustomPumps(customPumps.map((p) => {
+      const p1 = remapNozzle(p.pistolet1);
+      const p2 = remapNozzle(p.pistolet2);
+      return { ...p, pistolet1: p1, pistolet2: p2, fuelType: p1.fuelType, tankIndex: p1.tankIndex, unitPrice: p1.unitPrice };
+    }));
+  };
+
+  // Change le carburant d'une cuve et réaffecte les pistolets incompatibles.
+  const changeTankFuel = (idx: number, val: 'ESSENCE' | 'GAZOIL' | 'SUPER') => {
+    const nextTanks = renumberTankCodes(customTanks.map((t, i) => i === idx ? { ...t, fuelType: val } : t));
+    setCustomTanks(nextTanks);
+    setCustomPumps(customPumps.map((p) => {
+      const fixNozzle = (nozzle: NozzleDraft): NozzleDraft => {
+        const target = nextTanks[nozzle.tankIndex];
+        if (target && tankGroup(target.fuelType) !== tankGroup(nozzle.fuelType)) {
+          const fallback = nextTanks.findIndex((t) => tankGroup(t.fuelType) === tankGroup(nozzle.fuelType));
+          if (fallback >= 0) return { ...nozzle, tankIndex: fallback };
+        }
+        return nozzle;
+      };
+      const p1 = fixNozzle(p.pistolet1);
+      const p2 = fixNozzle(p.pistolet2);
+      return { ...p, pistolet1: p1, pistolet2: p2, fuelType: p1.fuelType, tankIndex: p1.tankIndex, unitPrice: p1.unitPrice };
+    }));
   };
 
   // Soumission finale du déploiement
@@ -306,25 +450,39 @@ export default function StationsPage() {
           capacity: parseFloat(t.capacity) || 0,
           initialStock: parseFloat(t.initialStock) || 0,
         })),
-        pumps: customPumps.map(p => ({
-          name: p.name,
-          fuelType: p.pistolet1.fuelType,
-          tankIndex: p.pistolet1.tankIndex,
-          unitPrice: parseFloat(p.pistolet1.unitPrice) || 0,
-          pistolet1: {
-            fuelType: p.pistolet1.fuelType,
-            tankIndex: p.pistolet1.tankIndex,
-            unitPrice: parseFloat(p.pistolet1.unitPrice) || 0
-          },
-          pistolet2: {
-            fuelType: p.pistolet2.fuelType,
-            tankIndex: p.pistolet2.tankIndex,
-            unitPrice: parseFloat(p.pistolet2.unitPrice) || 0
-          }
-        })),
-        manager: managerEmail ? {
+        pumps: customPumps.map(p => {
+          const normalizeNozzle = (nozzle: NozzleDraft): NozzleDraft => {
+            const current = customTanks[nozzle.tankIndex];
+            if (current && tankGroup(current.fuelType) === tankGroup(nozzle.fuelType)) return nozzle;
+            const fallbackIdx = customTanks.findIndex(
+              t => tankGroup(t.fuelType) === tankGroup(nozzle.fuelType)
+            );
+            if (fallbackIdx >= 0) return { ...nozzle, tankIndex: fallbackIdx };
+            if (current) return { ...nozzle, fuelType: current.fuelType };
+            return nozzle;
+          };
+          const p1 = normalizeNozzle(p.pistolet1);
+          const p2 = normalizeNozzle(p.pistolet2);
+          return {
+            name: p.name,
+            fuelType: p1.fuelType,
+            tankIndex: p1.tankIndex,
+            unitPrice: parseFloat(p1.unitPrice) || 0,
+            pistolet1: {
+              fuelType: p1.fuelType,
+              tankIndex: p1.tankIndex,
+              unitPrice: parseFloat(p1.unitPrice) || 0
+            },
+            pistolet2: {
+              fuelType: p2.fuelType,
+              tankIndex: p2.tankIndex,
+              unitPrice: parseFloat(p2.unitPrice) || 0
+            }
+          };
+        }),
+        manager: managerName.trim() && (managerEmail.trim() || stationName.trim()) ? {
           fullName: managerName,
-          email: managerEmail,
+          email: managerEmail.trim().toLowerCase() || buildManagerEmail(stationName),
           password: managerPassword || 'admin',
           baseSalary: parseFloat(managerBaseSalary) || 0,
           transportAllowance: parseFloat(managerAllowances) || 0,
@@ -401,6 +559,20 @@ export default function StationsPage() {
       setIsDeletingAll(false);
     }
   };
+
+  // Nombre de pistolets raccordés à chaque cuve (plusieurs pompes peuvent partager une cuve).
+  const tankNozzleCounts = customTanks.map((_, idx) =>
+    customPumps.reduce((acc, p) => {
+      return acc
+        + (p.pistolet1.tankIndex === idx ? 1 : 0)
+        + (p.pistolet2.tankIndex === idx ? 1 : 0);
+    }, 0)
+  );
+
+  // Prochain code de cuve suggéré pour la station existante (par carburant).
+  const quickTankSuggestedCode = selectedStation
+    ? nextTankCode(tanks.filter(t => t.stationId === selectedStation.id), newTankFuel)
+    : '';
 
   return (
     <div className="space-y-6 pb-12">
@@ -700,15 +872,26 @@ export default function StationsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1">Adresse Email (identifiant de connexion) :</label>
+                    <label className="block text-slate-300 font-bold mb-1 flex items-center justify-between gap-2">
+                      <span>Adresse Email (identifiant de connexion) :</span>
+                      {newUserRole === 'GERANT' && (
+                        <span className="text-[10px] font-bold text-emerald-400 normal-case">Auto-généré depuis la station</span>
+                      )}
+                    </label>
                     <input
                       required
                       type="email"
-                      placeholder="ex: gerant.moussa@etscf.gn"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-blue-300 font-mono outline-none focus:border-blue-500"
+                      readOnly={newUserRole === 'GERANT'}
+                      placeholder={newUserRole === 'GERANT' ? 'Sélectionnez une station' : 'ex: gerant.moussa@etscf.gn'}
+                      className={`w-full border border-slate-700 rounded-xl px-4 py-3 text-blue-300 font-mono outline-none focus:border-blue-500 ${newUserRole === 'GERANT' ? 'bg-slate-900/60 cursor-not-allowed' : 'bg-slate-950'}`}
                       value={newUserEmail}
                       onChange={e => setNewUserEmail(e.target.value)}
                     />
+                    {newUserRole === 'GERANT' && (
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        Format automatique : <span className="font-mono text-slate-400">gerant.station.nom_station@etscf.gn</span>
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-slate-300 font-bold mb-1">Mot de Passe :</label>
@@ -777,6 +960,107 @@ export default function StationsPage() {
                       CHEF_PISTE: 'Chef de Piste',
                       CAISSIER: 'Caissier',
                     };
+                    if (editingUserId === u.id) {
+                      return (
+                        <div key={u.id} className="bg-slate-950 border border-blue-700/50 rounded-xl p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-blue-300 flex items-center gap-1.5">
+                              <Pencil className="w-3.5 h-3.5" /> Modifier le compte
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => { setEditingUserId(null); setEditUserPassword(''); }}
+                              className="text-[11px] text-slate-400 hover:text-white"
+                            >
+                              Annuler
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-slate-400 text-[10px] font-bold mb-1">Nom complet</label>
+                              <input
+                                type="text"
+                                value={editUserName}
+                                onChange={e => setEditUserName(e.target.value)}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-slate-400 text-[10px] font-bold mb-1">Email / identifiant</label>
+                              <input
+                                type="email"
+                                value={editUserEmail}
+                                onChange={e => setEditUserEmail(e.target.value)}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-blue-300 font-mono text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-slate-400 text-[10px] font-bold mb-1">Nouveau mot de passe (optionnel)</label>
+                              <input
+                                type="text"
+                                value={editUserPassword}
+                                onChange={e => setEditUserPassword(e.target.value)}
+                                placeholder="Laisser vide pour conserver l'actuel"
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-mono text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-slate-400 text-[10px] font-bold mb-1">Rôle</label>
+                              <select
+                                value={editUserRole}
+                                onChange={e => {
+                                  const nextRole = e.target.value as UserRole;
+                                  setEditUserRole(nextRole);
+                                  if (nextRole !== 'SUPER_ADMIN' && !editUserStationId) {
+                                    setEditUserStationId(stations[0]?.id || '');
+                                  }
+                                }}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white text-xs font-bold"
+                              >
+                                <option value="GERANT">Gérant</option>
+                                <option value="CHEF_PISTE">Chef de Piste</option>
+                                <option value="CAISSIER">Caissier</option>
+                                <option value="SUPER_ADMIN">Super Admin (Vue Réseau Globale)</option>
+                              </select>
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="block text-slate-400 text-[10px] font-bold mb-1">Station assignée</label>
+                              <select
+                                value={editUserRole === 'SUPER_ADMIN' ? '' : editUserStationId}
+                                onChange={e => setEditUserStationId(e.target.value)}
+                                disabled={editUserRole === 'SUPER_ADMIN'}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white text-xs disabled:opacity-50"
+                              >
+                                {editUserRole === 'SUPER_ADMIN' && <option value="">Toutes les stations (Supervision Réseau)</option>}
+                                {stations.map(s => (
+                                  <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => { setEditingUserId(null); setEditUserPassword(''); }}
+                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold"
+                            >
+                              Annuler
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSavingUser}
+                              onClick={handleSaveUser}
+                              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-50"
+                            >
+                              <Save className="w-3.5 h-3.5" /> {isSavingUser ? 'Enregistrement...' : 'Enregistrer'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    }
+
                     return (
                       <div key={u.id} className="flex items-center justify-between gap-2 bg-slate-950/60 border border-slate-800/60 rounded-xl px-3.5 py-2.5">
                         <div className="min-w-0">
@@ -789,25 +1073,35 @@ export default function StationsPage() {
                           <div className="text-[11px] text-slate-400 font-mono mt-0.5 truncate">{u.email}</div>
                           {st && <div className="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1"><MapPin className="w-2.5 h-2.5" />{st.name}</div>}
                         </div>
-                        {u.role !== 'SUPER_ADMIN' && (
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            onClick={() => {
-                              askConfirm({
-                                title: "Supprimer Compte d'Accès",
-                                message: `Voulez-vous vraiment supprimer le compte d'accès de ${u.name} (${u.role}) ?`,
-                                onConfirm: () => {
-                                  deleteUser(u.id);
-                                  notifySuccess(`Compte de ${u.name} supprimé avec succès.`);
-                                }
-                              });
-                            }}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-950/30 transition shrink-0"
-                            title="Supprimer ce compte"
+                            onClick={() => startEditUser(u)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-300 hover:bg-blue-950/40 transition"
+                            title="Modifier ce compte"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
-                        )}
+                          {u.role !== 'SUPER_ADMIN' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                askConfirm({
+                                  title: "Supprimer Compte d'Accès",
+                                  message: `Voulez-vous vraiment supprimer le compte d'accès de ${u.name} (${u.role}) ?`,
+                                  onConfirm: () => {
+                                    deleteUser(u.id);
+                                    notifySuccess(`Compte de ${u.name} supprimé avec succès.`);
+                                  }
+                                });
+                              }}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-950/30 transition"
+                              title="Supprimer ce compte"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -1206,7 +1500,7 @@ export default function StationsPage() {
               {wizardStep === 2 && (
                 <div className="space-y-4">
                   {/* Presets rapides */}
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <span className="text-slate-400 font-bold uppercase tracking-wider text-[11px]">Configuration Rapide des Cuves :</span>
                     <div className="flex gap-2">
                       <button
@@ -1233,114 +1527,141 @@ export default function StationsPage() {
                     </div>
                   </div>
 
-                  {/* Liste des cuves dynamiques */}
-                  <div className="space-y-3">
-                    {customTanks.map((tank, idx) => (
-                      <div key={idx} className="bg-slate-950 border border-slate-800 p-3.5 rounded-xl space-y-3">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="font-bold text-white flex items-center gap-1.5">
-                            <Droplets className="w-4 h-4 text-amber-400" />
-                            Cuve #{idx + 1}
-                          </span>
-                          
-                          {customTanks.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCustomTanks(prev => prev.filter((_, i) => i !== idx));
-                              }}
-                              className="text-red-400 hover:text-red-300 p-1"
-                              title="Supprimer cette cuve"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                          <div className="sm:col-span-2">
-                            <label className="block text-slate-400 font-semibold mb-1">Code / Nom de la Cuve :</label>
-                            <input
-                              type="text"
-                              value={tank.code}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setCustomTanks(prev => prev.map((t, i) => i === idx ? { ...t, code: val } : t));
-                              }}
-                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-slate-400 font-semibold mb-1">Type Carburant :</label>
-                            <select
-                              value={tank.fuelType}
-                              onChange={(e) => {
-                                const val = e.target.value as 'ESSENCE' | 'GAZOIL';
-                                setCustomTanks(prev => prev.map((t, i) => i === idx ? { ...t, fuelType: val } : t));
-                              }}
-                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"
-                            >
-                              <option value="ESSENCE" className="bg-slate-900 text-red-400">ESSENCE</option>
-                              <option value="GAZOIL" className="bg-slate-900 text-amber-400">GAZOIL (Diesel)</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-slate-400 font-semibold mb-1">Capacité (L) :</label>
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              placeholder="ex: 45000"
-                              value={tank.capacity}
-                              onChange={(e) => {
-                                const val = e.target.value.replace(/[^0-9.]/g, '');
-                                setCustomTanks(prev => prev.map((t, i) => i === idx ? { ...t, capacity: val } : t));
-                              }}
-                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between text-[11px] pt-1 text-slate-400">
-                          <span>Stock Initial au démarrage :</span>
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              placeholder="0"
-                              value={tank.initialStock}
-                              onChange={(e) => {
-                                const val = e.target.value.replace(/[^0-9.]/g, '');
-                                setCustomTanks(prev => prev.map((t, i) => i === idx ? { ...t, initialStock: val } : t));
-                              }}
-                              className="w-28 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white font-mono text-right"
-                            />
-                            <span>Litres</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="bg-amber-950/30 border border-amber-800/40 rounded-xl p-3 text-[11px] text-amber-300">
+                    Chaque carburant possède sa propre numérotation : <strong className="text-white">CUVE 01, CUVE 02…</strong> pour l&apos;essence et <strong className="text-white">CUVE 01, CUVE 02…</strong> pour le gazoil.
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomTanks(prev => [
-                        ...prev, 
-                        { 
-                          code: `CUVE 0${prev.length + 1} - GAZOIL`, 
-                          fuelType: 'GAZOIL', 
-                          capacity: '45000', 
-                          initialStock: '10000' 
-                        }
-                      ]);
-                    }}
-                    className="w-full py-2.5 rounded-xl border border-dashed border-slate-700 hover:border-amber-500 text-slate-300 hover:text-amber-400 transition flex items-center justify-center gap-2 font-bold"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Ajouter une Cuve Supplémentaire
-                  </button>
+                  {/* Sections distinctes Essence / Gazoil */}
+                  {([
+                    { key: 'ESSENCE' as const, title: 'Cuves Essence', accent: 'text-red-400 border-red-800/50 bg-red-950/20', badge: 'bg-red-950/60 text-red-300 border-red-800/50' },
+                    { key: 'GAZOIL' as const, title: 'Cuves Gazoil', accent: 'text-amber-400 border-amber-800/50 bg-amber-950/20', badge: 'bg-amber-950/60 text-amber-300 border-amber-800/50' }
+                  ]).map(({ key, title, accent, badge }) => {
+                    const entries = customTanks
+                      .map((tank, idx) => ({ tank, idx }))
+                      .filter(({ tank }) => tankGroup(tank.fuelType) === key);
+                    return (
+                      <div key={key} className={`rounded-2xl border p-3.5 space-y-3 ${accent}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`font-black uppercase tracking-wide text-xs flex items-center gap-1.5 ${accent.split(' ')[0]}`}>
+                            <Droplets className="w-4 h-4" />
+                            {title} ({entries.length})
+                          </span>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badge}`}>
+                            Numérotation {key === 'ESSENCE' ? 'Essence' : 'Gazoil'} : 01, 02…
+                          </span>
+                        </div>
+
+                        {entries.length === 0 ? (
+                          <div className="text-[11px] text-slate-400 bg-slate-950/60 border border-dashed border-slate-800 rounded-xl p-3 text-center">
+                            Aucune cuve {key === 'ESSENCE' ? 'essence' : 'gazoil'} configurée.
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {entries.map(({ tank, idx }, position) => (
+                              <div key={idx} className="bg-slate-950 border border-slate-800 p-3.5 rounded-xl space-y-3">
+                                <div className="flex items-center justify-between gap-3">
+                                  <span className="font-bold text-white flex items-center gap-1.5">
+                                    <Droplets className="w-4 h-4 text-amber-400" />
+                                    Cuve {key === 'ESSENCE' ? 'Essence' : 'Gazoil'} #{String(position + 1).padStart(2, '0')}
+                                  </span>
+
+                                  {customTanks.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => removeTank(idx)}
+                                      className="text-red-400 hover:text-red-300 p-1"
+                                      title="Supprimer cette cuve"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                                  <div className="sm:col-span-2">
+                                    <label className="block text-slate-400 font-semibold mb-1">Code / Nom de la Cuve :</label>
+                                    <input
+                                      type="text"
+                                      value={tank.code}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setCustomTanks(prev => prev.map((t, i) => i === idx ? { ...t, code: val } : t));
+                                      }}
+                                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-slate-400 font-semibold mb-1">Type Carburant :</label>
+                                    <select
+                                      value={tank.fuelType}
+                                      onChange={(e) => changeTankFuel(idx, e.target.value as 'ESSENCE' | 'GAZOIL' | 'SUPER')}
+                                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"
+                                    >
+                                      <option value="ESSENCE" className="bg-slate-900 text-red-400">ESSENCE</option>
+                                      <option value="GAZOIL" className="bg-slate-900 text-amber-400">GAZOIL (Diesel)</option>
+                                    </select>
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-slate-400 font-semibold mb-1">Capacité (L) :</label>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      placeholder="ex: 45000"
+                                      value={tank.capacity}
+                                      onChange={(e) => {
+                                        const val = e.target.value.replace(/[^0-9.]/g, '');
+                                        setCustomTanks(prev => prev.map((t, i) => i === idx ? { ...t, capacity: val } : t));
+                                      }}
+                                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono"
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between text-[11px] pt-1 text-slate-400">
+                                  <span>Stock Initial au démarrage :</span>
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      placeholder="0"
+                                      value={tank.initialStock}
+                                      onChange={(e) => {
+                                        const val = e.target.value.replace(/[^0-9.]/g, '');
+                                        setCustomTanks(prev => prev.map((t, i) => i === idx ? { ...t, initialStock: val } : t));
+                                      }}
+                                      className="w-28 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white font-mono text-right"
+                                    />
+                                    <span>Litres</span>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCustomTanks(prev => [
+                              ...prev,
+                              {
+                                code: nextTankCode(prev, key),
+                                fuelType: key,
+                                capacity: '45000',
+                                initialStock: '0'
+                              }
+                            ]);
+                          }}
+                          className="w-full py-2 rounded-xl border border-dashed border-slate-700 hover:border-amber-500 text-slate-300 hover:text-amber-400 transition flex items-center justify-center gap-2 font-bold"
+                        >
+                          <Plus className="w-4 h-4" />
+                          Ajouter une Cuve {key === 'ESSENCE' ? 'Essence' : 'Gazoil'}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -1354,9 +1675,45 @@ export default function StationsPage() {
                     <span className="text-[11px] text-slate-400">Raccordées aux {customTanks.length} cuves créées</span>
                   </div>
 
-                  <div className="bg-blue-950/30 border border-blue-800/40 rounded-xl p-3 text-[11px] text-blue-300">
-                    Une pompe possède <strong className="text-white">deux pistolets</strong> avec des carburants, des cuves et des index indépendants.
-                    Le pistolet 1 peut servir l'essence et le pistolet 2 le gazoil.
+                  {/* Résumé des cuves avec capacité et stock */}
+                  <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+                    <div className="text-[11px] font-bold text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
+                      <Droplets className="w-3.5 h-3.5" /> Cuves disponibles
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {customTanks.map((tank, idx) => {
+                        const group = tankGroup(tank.fuelType);
+                        const count = tankNozzleCounts[idx] || 0;
+                        return (
+                          <div key={idx} className="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 text-[11px]">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-white truncate">{tank.code || `CUVE ${String(idx + 1).padStart(2, '0')}`}</span>
+                              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${group === 'ESSENCE' ? 'text-red-300 bg-red-950/50 border-red-800/50' : 'text-amber-300 bg-amber-950/50 border-amber-800/50'}`}>
+                                {group}
+                              </span>
+                            </div>
+                            <div className="text-slate-400 mt-1">
+                              Capacité : <strong className="text-white font-mono">{Number(tank.capacity || 0).toLocaleString('fr-FR')} L</strong>
+                            </div>
+                            <div className="text-slate-400">
+                              Stock initial : <strong className="text-emerald-400 font-mono">{Number(tank.initialStock || 0).toLocaleString('fr-FR')} L</strong>
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-1">
+                              {count === 0 ? 'Aucun pistolet raccordé' : `${count} pistolet${count > 1 ? 's' : ''} raccordé${count > 1 ? 's' : ''}`}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="bg-blue-950/30 border border-blue-800/40 rounded-xl p-3 text-[11px] text-blue-300 space-y-1">
+                    <p>
+                      Une pompe possède <strong className="text-white">deux pistolets</strong> avec des carburants, des cuves et des prix indépendants.
+                    </p>
+                    <p>
+                      <strong className="text-white">Plusieurs pompes peuvent partager la même cuve.</strong> Vous pouvez débrancher un pistolet d&apos;une cuve et le raccorder à une autre cuve du même carburant (ex. basculer de <strong className="text-white">CUVE 01 ESSENCE</strong> vide vers <strong className="text-white">CUVE 02 ESSENCE</strong>).
+                    </p>
                   </div>
 
                   <div className="space-y-3">
@@ -1409,6 +1766,15 @@ export default function StationsPage() {
                               };
                             }));
                           };
+                          const group = tankGroup(nozzle.fuelType);
+                          const candidates = customTanks
+                            .map((tank, idx) => ({ tank, idx }))
+                            .filter(({ tank }) => tankGroup(tank.fuelType) === group);
+                          const effectiveTankIndex = candidates.some(({ idx }) => idx === nozzle.tankIndex)
+                            ? nozzle.tankIndex
+                            : (candidates[0]?.idx ?? nozzle.tankIndex);
+                          const selectedTank = customTanks[effectiveTankIndex];
+                          const selectedCount = tankNozzleCounts[effectiveTankIndex] || 0;
                           return (
                             <div key={key} className="bg-slate-900/70 border border-slate-800 rounded-lg p-3 space-y-2">
                               <div className="text-[11px] font-bold text-amber-400 uppercase tracking-wide">{label}</div>
@@ -1416,28 +1782,29 @@ export default function StationsPage() {
                                 <div>
                                   <label className="block text-slate-400 font-semibold mb-1">Carburant :</label>
                                   <select
-                                    value={nozzle.fuelType}
+                                    value={group === 'GAZOIL' ? 'GAZOIL' : 'ESSENCE'}
                                     onChange={(e) => {
                                       const fuel = e.target.value as FuelChoice;
-                                      const matchingTank = customTanks.findIndex(t =>
-                                        fuel === 'GAZOIL' ? t.fuelType === 'GAZOIL' : t.fuelType !== 'GAZOIL'
-                                      );
+                                      const matchingCandidates = customTanks
+                                        .map((tank, idx) => ({ tank, idx }))
+                                        .filter(({ tank }) => tankGroup(tank.fuelType) === tankGroup(fuel))
+                                        .sort((a, b) => (tankNozzleCounts[a.idx] || 0) - (tankNozzleCounts[b.idx] || 0));
+                                      const matchingTank = matchingCandidates[0];
                                       updateNozzle({
                                         fuelType: fuel,
-                                        tankIndex: matchingTank >= 0 ? matchingTank : nozzle.tankIndex
+                                        tankIndex: matchingTank ? matchingTank.idx : nozzle.tankIndex
                                       });
                                     }}
                                     className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"
                                   >
                                     <option value="ESSENCE">Essence</option>
-                                    <option value="SUPER">Super</option>
                                     <option value="GAZOIL">Gazoil</option>
                                   </select>
                                 </div>
                                 <div>
-                                  <label className="block text-slate-400 font-semibold mb-1">Cuve d'alimentation :</label>
+                                  <label className="block text-slate-400 font-semibold mb-1">Cuve d&apos;alimentation :</label>
                                   <select
-                                    value={nozzle.tankIndex}
+                                    value={effectiveTankIndex}
                                     onChange={(e) => {
                                       const tIdx = Number(e.target.value);
                                       const correspondingTank = customTanks[tIdx];
@@ -1448,10 +1815,23 @@ export default function StationsPage() {
                                     }}
                                     className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"
                                   >
-                                    {customTanks.map((t, idx) => (
-                                      <option key={idx} value={idx}>{t.code} ({t.fuelType})</option>
-                                    ))}
+                                    {candidates.length === 0 ? (
+                                      <option value={nozzle.tankIndex}>Aucune cuve {group === 'ESSENCE' ? 'essence' : 'gazoil'} configurée</option>
+                                    ) : (
+                                      candidates.map(({ tank, idx }) => (
+                                        <option key={idx} value={idx}>
+                                          {tank.code || `CUVE ${String(idx + 1).padStart(2, '0')}`} — Capacité {Number(tank.capacity || 0).toLocaleString('fr-FR')} L — Stock initial {Number(tank.initialStock || 0).toLocaleString('fr-FR')} L
+                                        </option>
+                                      ))
+                                    )}
                                   </select>
+                                  {selectedTank && (
+                                    <div className="mt-1 text-[10px] text-slate-400">
+                                      Capacité : <strong className="text-white font-mono">{Number(selectedTank.capacity || 0).toLocaleString('fr-FR')} L</strong>
+                                      {' • '}Stock initial : <strong className="text-emerald-400 font-mono">{Number(selectedTank.initialStock || 0).toLocaleString('fr-FR')} L</strong>
+                                      {' • '}Partagée par <strong className="text-amber-300">{selectedCount}</strong> pistolet{selectedCount > 1 ? 's' : ''}
+                                    </div>
+                                  )}
                                 </div>
                                 <div>
                                   <label className="block text-slate-400 font-semibold mb-1">Prix (GNF/L) :</label>
@@ -1474,14 +1854,20 @@ export default function StationsPage() {
                   <button
                     type="button"
                     onClick={() => {
+                      const essenceIdx = customTanks.findIndex(t => tankGroup(t.fuelType) === 'ESSENCE');
+                      const gazoilIdx = customTanks.findIndex(t => tankGroup(t.fuelType) === 'GAZOIL');
+                      const tank1Idx = essenceIdx >= 0 ? essenceIdx : (gazoilIdx >= 0 ? gazoilIdx : 0);
+                      const tank2Idx = gazoilIdx >= 0 ? gazoilIdx : tank1Idx;
+                      const t1 = customTanks[tank1Idx];
+                      const t2 = customTanks[tank2Idx];
                       setCustomPumps(prev => [
                         ...prev,
                         pumpDraft(
-                          `Pompe 0${prev.length + 1} (2 pistolets)`,
-                          customTanks[0]?.fuelType || 'ESSENCE',
-                          0,
-                          customTanks[1]?.fuelType || 'GAZOIL',
-                          customTanks[1] ? 1 : 0
+                          `Pompe ${String(prev.length + 1).padStart(2, '0')} (2 pistolets)`,
+                          (t1?.fuelType || 'ESSENCE') as FuelChoice,
+                          tank1Idx,
+                          (t2?.fuelType || 'GAZOIL') as FuelChoice,
+                          tank2Idx
                         )
                       ]);
                     }}
@@ -1519,14 +1905,20 @@ export default function StationsPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-slate-400 font-semibold mb-1">Email de Connexion :</label>
+                        <label className="block text-slate-400 font-semibold mb-1 flex items-center justify-between gap-2">
+                          <span>Email de Connexion :</span>
+                          <span className="text-[10px] font-bold text-emerald-400">Auto-généré</span>
+                        </label>
                         <input
                           type="email"
+                          readOnly
                           value={managerEmail}
-                          onChange={(e) => setManagerEmail(e.target.value)}
-                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium"
-                          placeholder="ex: gerant.station@etscf.gn"
+                          className="w-full bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-2 text-blue-300 font-mono font-medium cursor-not-allowed"
+                          placeholder="Renseignez d'abord le nom de la station (étape 1)"
                         />
+                        <p className="text-[10px] text-slate-500 mt-1">
+                          Généré automatiquement : <span className="font-mono text-slate-400">gerant.station.nom_station@etscf.gn</span>
+                        </p>
                       </div>
                     </div>
 
@@ -1542,23 +1934,23 @@ export default function StationsPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-slate-400 font-semibold mb-1">Salaire de base g?rant (GNF) :</label>
+                        <label className="block text-slate-400 font-semibold mb-1">Salaire de base (GNF)</label>
                         <input type="number" value={managerBaseSalary} onChange={(e) => setManagerBaseSalary(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium" />
                       </div>
                       <div>
-                        <label className="block text-slate-400 font-semibold mb-1">Indemnit?s g?rant (GNF) :</label>
+                        <label className="block text-slate-400 font-semibold mb-1">Indemnités (GNF)</label>
                         <input type="number" value={managerAllowances} onChange={(e) => setManagerAllowances(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium" />
                       </div>
                       <div>
-                        <label className="block text-slate-400 font-semibold mb-1">Prime g?rant (GNF) :</label>
+                        <label className="block text-slate-400 font-semibold mb-1">Prime gérant (GNF) :</label>
                         <input type="number" value={managerPrime} onChange={(e) => setManagerPrime(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium" />
                       </div>
                       <div>
-                        <label className="block text-slate-400 font-semibold mb-1">Libell? prime :</label>
+                        <label className="block text-slate-400 font-semibold mb-1">Libellé prime :</label>
                         <input type="text" value={managerPrimeLabel} onChange={(e) => setManagerPrimeLabel(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-medium" />
                       </div>
                     </div>
-                    <p className="text-[10px] text-slate-500">Le salaire du g?rant est enregistr? ? la cr?ation (base + prime). Aucune autre prime n'est ajout?e ensuite.</p>
+                    <p className="text-[10px] text-slate-500">Le salaire du gérant est enregistré la création (base + prime). Aucune autre prime n'est ajoutée ensuite.</p>
                   </div>
 
 {/* Pompistes */}
@@ -1625,7 +2017,7 @@ export default function StationsPage() {
                               <span className="text-[10px] text-slate-400">GNF</span>
                             </label>
                             <label className="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5">
-                              <span className="text-[10px] text-slate-300">Indemnit?s</span>
+                              <span className="text-[10px] text-slate-300">Indemnité</span>
                               <input
                                 type="text"
                                 inputMode="numeric"
@@ -1674,7 +2066,7 @@ export default function StationsPage() {
                       <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Prêt pour le Déploiement :
                     </span>
                     <div>• 1 Station : <strong>{stationName || 'Non défini'}</strong> ({stationCity})</div>
-                    <div>• {customTanks.length} Cuves configurées</div>
+                    <div>• {customTanks.length} Cuves configurées ({customTanks.filter(t => tankGroup(t.fuelType) === 'ESSENCE').length} Essence / {customTanks.filter(t => tankGroup(t.fuelType) === 'GAZOIL').length} Gazoil)</div>
                     <div>• {customPumps.length} Pompes à deux pistolets</div>
                     <div>• Gérant : <strong>{managerName}</strong> ({managerEmail})</div>
                     <div>• {pompistesList.length} Pompistes enregistrés</div>
@@ -1713,7 +2105,7 @@ export default function StationsPage() {
                   className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-red-950/50 transition disabled:opacity-50"
                 >
                   <ShieldCheck className="w-4 h-4" />
-                  {isSubmitting ? 'Déploiement en cours...' : '🚀 Déployer la Station & Initialiser'}
+                  {isSubmitting ? 'Déploiement en cours...' : 'Déployer la Station & Initialiser'}
                 </button>
               )}
             </div>
@@ -1887,7 +2279,7 @@ export default function StationsPage() {
                 <div className="bg-slate-950/60 p-3 rounded-xl border border-dashed border-slate-800 flex flex-wrap items-center gap-2">
                   <input
                     type="text"
-                    placeholder="Nom cuve (ex: CUVE 03)"
+                    placeholder={quickTankSuggestedCode ? `Code cuve (ex: ${quickTankSuggestedCode})` : 'Nom cuve (ex: CUVE 01 - ESSENCE)'}
                     value={newTankCode}
                     onChange={e => setNewTankCode(e.target.value)}
                     className="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white flex-1 min-w-[140px]"
@@ -1910,9 +2302,10 @@ export default function StationsPage() {
                   />
                   <button
                     onClick={() => {
-                      if (!newTankCode.trim()) return;
+                      const code = newTankCode.trim() || quickTankSuggestedCode;
+                      if (!code) return;
                       addTankToStation(selectedStation.id, {
-                        code: newTankCode.trim(),
+                        code,
                         fuelType: newTankFuel,
                         capacity: parseFloat(newTankCap) || 0,
                         initialStock: parseFloat(newTankStock) || 0
@@ -1935,27 +2328,113 @@ export default function StationsPage() {
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {pumps.filter(p => p.stationId === selectedStation.id).map(pump => (
-                    <div key={pump.id} className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-center justify-between">
-                      <div>
-                        <div className="font-bold text-white">{pump.name}</div>
-                        <div className="text-[11px] text-slate-400">
-                          Carburant : <span className={(pump.fuelType === 'SUPER' || pump.fuelType === 'ESSENCE') ? 'text-red-400 font-bold' : 'text-amber-400 font-bold'}>{pump.fuelType === 'SUPER' ? 'ESSENCE' : pump.fuelType}</span>
+                <div className="bg-blue-950/30 border border-blue-800/40 rounded-xl p-3 text-[11px] text-blue-300">
+                  Pour <strong className="text-white">débrancher un pistolet d&apos;une cuve et le raccorder à une autre cuve</strong> (ex. CUVE 01 ESSENCE vide → CUVE 02 ESSENCE), utilisez les sélecteurs de cuve ci-dessous. Plusieurs pompes peuvent partager la même cuve.
+                </div>
+
+                <div className="grid grid-cols-1 gap-3">
+                  {pumps.filter(p => p.stationId === selectedStation.id).map(pump => {
+                    const stationTanks = tanks.filter(t => t.stationId === selectedStation.id);
+                    const fallbackNozzle = {
+                      fuelType: pump.fuelType,
+                      tankId: pump.tankId,
+                      startIndex: pump.startIndex,
+                      endIndex: pump.endIndex,
+                      returnToTank: pump.returnToTank,
+                      unitPrice: pump.unitPrice,
+                    };
+                    const nozzle1 = pump.nozzle1 || fallbackNozzle;
+                    const nozzle2 = pump.nozzle2 || fallbackNozzle;
+                    const stationPumps = pumps.filter(p => p.stationId === selectedStation.id);
+                    const countNozzlesOnTank = (tankId: string) =>
+                      stationPumps.reduce((acc, p) => {
+                        const pn1 = p.nozzle1 || { tankId: p.tankId };
+                        const pn2 = p.nozzle2 || { tankId: p.tankId };
+                        return acc + (pn1.tankId === tankId ? 1 : 0) + (pn2.tankId === tankId ? 1 : 0);
+                      }, 0);
+
+                    const renderNozzleSelector = (
+                      label: string,
+                      nozzleKey: 'nozzle1' | 'nozzle2',
+                      nozzle: { fuelType: string; tankId: string; unitPrice: number }
+                    ) => {
+                      const group = tankGroup(nozzle.fuelType);
+                      const candidates = stationTanks.filter(t => tankGroup(t.fuelType) === group);
+                      const currentTank = stationTanks.find(t => t.id === nozzle.tankId);
+                      const nozzlesOnCurrent = currentTank ? countNozzlesOnTank(currentTank.id) : 0;
+                      return (
+                        <div key={nozzleKey} className="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wide">{label}</span>
+                            <span className={`text-[10px] font-bold ${group === 'GAZOIL' ? 'text-amber-300' : 'text-red-300'}`}>
+                              {group === 'GAZOIL' ? 'Gazoil' : 'Essence'} • {Number(nozzle.unitPrice || 0).toLocaleString('fr-FR')} GNF/L
+                            </span>
+                          </div>
+                          <select
+                            value={currentTank ? currentTank.id : nozzle.tankId}
+                            onChange={async (e) => {
+                              const targetTank = stationTanks.find(t => t.id === e.target.value);
+                              if (!targetTank) return;
+                              try {
+                                const patch = nozzleKey === 'nozzle1'
+                                  ? { nozzle1: { tankId: targetTank.id, fuelType: targetTank.fuelType } }
+                                  : { nozzle2: { tankId: targetTank.id, fuelType: targetTank.fuelType } };
+                                await updatePump(pump.id, patch);
+                                notifySuccess(`${label} de "${pump.name}" raccordé à ${targetTank.code}.`);
+                              } catch (err: any) {
+                                notifyError(err?.message || 'Réaffectation du pistolet impossible.');
+                              }
+                            }}
+                            className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white font-bold"
+                          >
+                            {candidates.length === 0 && (
+                              <option value={nozzle.tankId}>Aucune cuve {group === 'ESSENCE' ? 'essence' : 'gazoil'} disponible</option>
+                            )}
+                            {candidates.map(t => (
+                              <option key={t.id} value={t.id}>
+                                {t.code} — Capacité {t.capacity.toLocaleString('fr-FR')} L — Stock {t.currentStock.toLocaleString('fr-FR')} L
+                              </option>
+                            ))}
+                          </select>
+                          {currentTank && (
+                            <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span>Cuve actuelle : <strong className="text-white">{currentTank.code}</strong></span>
+                              <span>Capacité : <strong className="text-white font-mono">{currentTank.capacity.toLocaleString('fr-FR')} L</strong></span>
+                              <span>Stock : <strong className={currentTank.currentStock <= 0 ? 'text-red-400 font-mono' : 'text-emerald-400 font-mono'}>{currentTank.currentStock.toLocaleString('fr-FR')} L</strong></span>
+                              <span>• {nozzlesOnCurrent} pistolet{nozzlesOnCurrent > 1 ? 's' : ''} raccordé{nozzlesOnCurrent > 1 ? 's' : ''}</span>
+                              {currentTank.currentStock <= 0 && (
+                                <span className="text-red-400 font-bold">Cuve vide — rebrancher vers une autre cuve</span>
+                              )}
+                            </div>
+                          )}
                         </div>
-                        <div className="text-[11px] text-amber-400 font-mono font-bold mt-1">
-                          Prix : {pump.unitPrice.toLocaleString('fr-FR')} GNF/L
+                      );
+                    };
+
+                    return (
+                      <div key={pump.id} className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-white">{pump.name}</div>
+                            <div className="text-[10px] text-slate-400">
+                              Pistolet 1 & Pistolet 2 — configuration des cuves d&apos;alimentation
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => deletePump(pump.id)}
+                            className="p-1.5 rounded text-slate-500 hover:text-red-400 transition"
+                            title="Supprimer la pompe"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {renderNozzleSelector('Pistolet 1', 'nozzle1', nozzle1)}
+                          {renderNozzleSelector('Pistolet 2', 'nozzle2', nozzle2)}
                         </div>
                       </div>
-                      <button
-                        onClick={() => deletePump(pump.id)}
-                        className="p-1.5 rounded text-slate-500 hover:text-red-400 transition"
-                        title="Supprimer la pompe"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Formulaire ajout rapide de pompe */}
@@ -1972,14 +2451,14 @@ export default function StationsPage() {
                     onChange={e => setNewPumpFuel(e.target.value as any)}
                     className="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white font-bold"
                   >
-                    <option value="SUPER">SUPER</option>
+                    <option value="ESSENCE">ESSENCE</option>
                     <option value="GAZOIL">GAZOIL</option>
                   </select>
                   <button
                     onClick={() => {
                       if (!newPumpName.trim()) return;
                       const availTanks = tanks.filter(t => t.stationId === selectedStation.id);
-                      const matchedTank = availTanks.find(t => t.fuelType === newPumpFuel) || availTanks[0];
+                      const matchedTank = availTanks.find(t => tankGroup(t.fuelType) === tankGroup(newPumpFuel)) || availTanks[0];
                       addPumpToStation(selectedStation.id, {
                         name: newPumpName.trim(),
                         fuelType: newPumpFuel,

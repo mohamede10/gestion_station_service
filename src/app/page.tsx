@@ -90,7 +90,7 @@ export default function Dashboard() {
             {isGlobal ? 'VUE STRATÉGIQUE CONSOLIDÉE SUPER-ADMIN' : `STATION : ${currentStation.name}`}
           </div>
           <h2 className="text-2xl font-black text-white tracking-tight">
-            {isGlobal ? `Supervision Globale des Stations (${stations.length} Stations)` : `Console de Gestion : ${currentStation.name}`}
+            {isGlobal ? `Supervision Globale des Stations (${stations.length} Stations)` : `TABLEAU DE BORD STATION ${currentStation.name}`} (COMPTE GERANT)
           </h2>
           <p className="text-xs text-slate-400 mt-1">
             Indicateurs certifiés en temps réel : Carburants, Cuves, Abonnés, Caisse et Masse Salariale.
