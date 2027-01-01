@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { 
   StationMock, 
   TankMock, 
@@ -396,6 +396,138 @@ function pumpFromSpecs(
   };
 }
 
+interface ServerStatePayload {
+  stations: StationMock[];
+  tanks: TankMock[];
+  pumps: PumpMock[];
+  subscribers: SubscriberMock[];
+  products: ProductMock[];
+  payments: PaymentMock[];
+  expenses: ExpenseMock[];
+  employees: EmployeeMock[];
+  deliveries: FuelDeliveryMock[];
+  pumpShifts: FuelPumpShiftMock[];
+  invoices: GeneratedInvoiceMock[];
+  users: UserAccountMock[];
+}
+
+function normalizeTank(t: any): TankMock {
+  return {
+    ...t,
+    valveStatus: t.valveStatus || 'CLOSED',
+    basculeGroup: t.basculeGroup || fuelBasculeGroup(t.fuelType),
+    suppliesPumpIds: Array.isArray(t.suppliesPumpIds) ? t.suppliesPumpIds : [],
+  };
+}
+
+function normalizePump(p: any): PumpMock {
+  return {
+    ...p,
+    nozzle1: p.nozzle1 || createNozzle(p.fuelType || 'ESSENCE', p.tankId || '', p.unitPrice || 12000),
+    nozzle2: p.nozzle2 || createNozzle(p.fuelType === 'GAZOIL' ? 'ESSENCE' : 'GAZOIL', p.tankId || '', p.unitPrice || 12000),
+  };
+}
+
+function normalizeServerState(raw: any): ServerStatePayload {
+  return {
+    stations: Array.isArray(raw?.stations) ? raw.stations : [],
+    tanks: (Array.isArray(raw?.tanks) ? raw.tanks : []).map(normalizeTank),
+    pumps: (Array.isArray(raw?.pumps) ? raw.pumps : []).map(normalizePump),
+    subscribers: (Array.isArray(raw?.subscribers) ? raw.subscribers : []).map((s: any) => ({
+      ...s,
+      creditLiters: s.creditLiters || 0,
+    })),
+    products: Array.isArray(raw?.products) ? raw.products : [],
+    payments: Array.isArray(raw?.payments) ? raw.payments : [],
+    expenses: Array.isArray(raw?.expenses) ? raw.expenses : [],
+    employees: (Array.isArray(raw?.employees) ? raw.employees : []).map((e: any) => ({
+      ...e,
+      prime: Number(e.prime) || 0,
+      primeLabel: e.primeLabel || '',
+    })),
+    deliveries: Array.isArray(raw?.deliveries) ? raw.deliveries : [],
+    pumpShifts: Array.isArray(raw?.pumpShifts) ? raw.pumpShifts : [],
+    invoices: Array.isArray(raw?.invoices) ? raw.invoices : [],
+    users: Array.isArray(raw?.users) ? raw.users : [],
+  };
+}
+
+function buildStateFromLocalPayload(parsed: any): ServerStatePayload {
+  return normalizeServerState({
+    stations: parsed?.stations,
+    tanks: parsed?.tanks,
+    pumps: parsed?.pumps,
+    subscribers: parsed?.subscribers,
+    products: parsed?.products,
+    payments: parsed?.payments,
+    expenses: parsed?.expenses,
+    employees: parsed?.employees,
+    deliveries: parsed?.deliveries,
+    pumpShifts: parsed?.pumpShifts,
+    invoices: parsed?.invoices,
+    users: Array.isArray(parsed?.users) ? parsed.users : INITIAL_USERS,
+  });
+}
+
+function stableStringify(value: any): string {
+  if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stableStringify(value[key])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+function hasMeaningfulData(state: ServerStatePayload): boolean {
+  return (
+    state.stations.length > 0 ||
+    state.tanks.length > 0 ||
+    state.pumps.length > 0 ||
+    state.subscribers.length > 0 ||
+    state.products.length > 0 ||
+    state.payments.length > 0 ||
+    state.expenses.length > 0 ||
+    state.employees.length > 0 ||
+    state.deliveries.length > 0 ||
+    state.pumpShifts.length > 0 ||
+    state.invoices.length > 0 ||
+    state.users.some((u) => (u.email || '').toLowerCase() !== 'superadmin@etscf.gn')
+  );
+}
+
+function mergeById(primary: any[], secondary: any[]): any[] {
+  const seen = new Set(primary.map((item) => String(item?.id ?? '').toLowerCase()).filter(Boolean));
+  return [...primary, ...secondary.filter((item) => {
+    const key = String(item?.id ?? '').toLowerCase();
+    return key && !seen.has(key);
+  })];
+}
+
+function mergeStates(primary: ServerStatePayload, secondary: ServerStatePayload): ServerStatePayload {
+  const userKey = (u: UserAccountMock) => String(u.email || u.id || '').toLowerCase();
+  const seenUsers = new Set(primary.users.map(userKey).filter(Boolean));
+  const users = [
+    ...primary.users,
+    ...secondary.users.filter((u) => {
+      const key = userKey(u);
+      return key && !seenUsers.has(key);
+    }),
+  ];
+  return {
+    stations: mergeById(primary.stations, secondary.stations),
+    tanks: mergeById(primary.tanks, secondary.tanks),
+    pumps: mergeById(primary.pumps, secondary.pumps),
+    subscribers: mergeById(primary.subscribers, secondary.subscribers),
+    products: mergeById(primary.products, secondary.products),
+    payments: mergeById(primary.payments, secondary.payments),
+    expenses: mergeById(primary.expenses, secondary.expenses),
+    employees: mergeById(primary.employees, secondary.employees),
+    deliveries: mergeById(primary.deliveries, secondary.deliveries),
+    pumpShifts: mergeById(primary.pumpShifts, secondary.pumpShifts),
+    invoices: mergeById(primary.invoices, secondary.invoices),
+    users,
+  };
+}
+
 export function StationProvider({ children }: { children: React.ReactNode }) {
   const [isClient, setIsClient] = useState(false);
 
@@ -420,6 +552,13 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
   // Alertes & Notifications Système (dans le système, pas dans Chrome)
   const [alerts, setAlerts] = useState<SystemAlert[]>([]);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
+
+  // Synchronisation serveur (Supabase) de l'état applicatif complet.
+  const [serverSynced, setServerSynced] = useState(false);
+  const serverSnapshotExistsRef = useRef(false);
+  const lastServerUpdatedAtRef = useRef<string | null>(null);
+  const lastServerPayloadRef = useRef<string>('');
+  const hasUnsavedLocalChangesRef = useRef(false);
 
   const removeAlert = (id: string) => {
     setAlerts(prev => prev.filter(a => a.id !== id));
@@ -470,6 +609,28 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
       };
     }
   }, []);
+
+  const applyServerState = (raw: any): ServerStatePayload => {
+    const normalized = normalizeServerState(raw);
+    setStations(normalized.stations);
+    setTanks(normalized.tanks);
+    setPumps(normalized.pumps);
+    setSubscribers(normalized.subscribers);
+    setProducts(normalized.products);
+    setPayments(normalized.payments);
+    setExpenses(normalized.expenses);
+    setEmployees(normalized.employees);
+    setDeliveries(normalized.deliveries);
+    setPumpShifts(normalized.pumpShifts);
+    setInvoices(normalized.invoices);
+    setUsers(normalized.users.length > 0 ? normalized.users : INITIAL_USERS);
+    setCurrentStation((prev) => {
+      if (!prev) return prev;
+      const match = normalized.stations.find((s) => s.id === prev.id);
+      return match || prev;
+    });
+    return normalized;
+  };
 
   // Ajout / Enregistrement d'une facture / reçu dans l'historique global
   const addInvoice = (data: {
@@ -529,13 +690,16 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     return `BL-${currentYear}-${String(deliveries.length + 1).padStart(4, '0')}`;
   };
 
-  // Load from localStorage on mount
+  // Load from localStorage on mount + synchronisation avec Supabase
   useEffect(() => {
     setIsClient(true);
+    let localPayload: any = null;
+
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
+        localPayload = parsed;
         if (parsed.currentUser !== undefined) setCurrentUser(parsed.currentUser);
         if (parsed.users && Array.isArray(parsed.users)) setUsers(parsed.users);
         if (Array.isArray(parsed.stations)) {
@@ -546,21 +710,12 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
         if (parsed.currentStation !== undefined) setCurrentStation(parsed.currentStation);
         if (Array.isArray(parsed.tanks)) {
           // Migration douce des anciens caches : nouveaux champs par défaut.
-          setTanks(parsed.tanks.map((t: any) => ({
-            ...t,
-            valveStatus: t.valveStatus || 'CLOSED',
-            basculeGroup: t.basculeGroup || fuelBasculeGroup(t.fuelType),
-            suppliesPumpIds: Array.isArray(t.suppliesPumpIds) ? t.suppliesPumpIds : []
-          })));
+          setTanks(parsed.tanks.map(normalizeTank));
         } else {
           setTanks(INITIAL_TANKS);
         }
         if (Array.isArray(parsed.pumps)) {
-          setPumps(parsed.pumps.map((p: any) => ({
-            ...p,
-            nozzle1: p.nozzle1 || createNozzle(p.fuelType || 'ESSENCE', p.tankId || '', p.unitPrice || 12000),
-            nozzle2: p.nozzle2 || createNozzle(p.fuelType === 'GAZOIL' ? 'ESSENCE' : 'GAZOIL', p.tankId || '', p.unitPrice || 12000)
-          })));
+          setPumps(parsed.pumps.map(normalizePump));
         } else {
           setPumps(INITIAL_PUMPS);
         }
@@ -600,27 +755,108 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
       console.warn('Failed to load local storage state:', e);
     }
 
-    // Synchronisation avec la base Supabase — NON DESTRUCTIVE :
-    syncWithApi(false);
+    const initializeSync = async () => {
+      let serverState: ServerStatePayload | null = null;
+      let serverUpdatedAt: string | null = null;
+
+      try {
+        const res = await fetch('/api/state?t=' + Date.now());
+        const payload = await res.json().catch(() => null);
+        if (res.ok && payload?.success && payload.exists && payload.state) {
+          serverState = normalizeServerState(payload.state);
+          serverUpdatedAt = payload.updatedAt || null;
+        }
+      } catch (e) {
+        console.warn('État serveur indisponible:', e);
+      }
+
+      const localState = buildStateFromLocalPayload(localPayload);
+      const localHasData = hasMeaningfulData(localState);
+      const serverHasData = serverState ? hasMeaningfulData(serverState) : false;
+      const localSyncMeta = localPayload && typeof localPayload === 'object' ? localPayload.__sync : null;
+
+      try {
+        if (serverState && serverHasData) {
+          serverSnapshotExistsRef.current = true;
+          let finalState: ServerStatePayload;
+          let shouldUpload = false;
+
+          if ((!localSyncMeta && localHasData) || (localSyncMeta?.dirty && localHasData)) {
+            // Migration d'un cache local antérieur (ou modification locale non encore poussée) :
+            // les données locales priment pour les mêmes identifiants, les données serveur
+            // absentes localement sont conservées.
+            finalState = mergeStates(localState, serverState);
+            shouldUpload = stableStringify(finalState) !== stableStringify(serverState);
+            finalState = applyServerState(finalState);
+            lastServerUpdatedAtRef.current = serverUpdatedAt;
+          } else {
+            finalState = applyServerState(serverState);
+            lastServerUpdatedAtRef.current = serverUpdatedAt;
+          }
+
+          lastServerPayloadRef.current = stableStringify(finalState);
+
+          if (shouldUpload) {
+            hasUnsavedLocalChangesRef.current = true;
+            try {
+              const putRes = await fetch('/api/state', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ state: finalState }),
+              });
+              const putPayload = await putRes.json().catch(() => null);
+              if (putRes.ok && putPayload?.success) {
+                hasUnsavedLocalChangesRef.current = false;
+                lastServerUpdatedAtRef.current = putPayload.updatedAt || lastServerUpdatedAtRef.current;
+              }
+            } catch (e) {
+              console.warn('Publication de l’état fusionné échouée:', e);
+            }
+          }
+        } else {
+          // Aucun état serveur exploitable : publier l'état local (migration initiale).
+          const normalized = normalizeServerState(localState);
+          serverSnapshotExistsRef.current = false;
+          applyServerState(normalized);
+          lastServerPayloadRef.current = stableStringify(normalized);
+          try {
+            const putRes = await fetch('/api/state', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ state: normalized }),
+            });
+            const putPayload = await putRes.json().catch(() => null);
+            if (putRes.ok && putPayload?.success) {
+              lastServerUpdatedAtRef.current = putPayload.updatedAt || null;
+            } else {
+              hasUnsavedLocalChangesRef.current = true;
+            }
+          } catch (e) {
+            console.warn('Publication de l’état local échouée:', e);
+            hasUnsavedLocalChangesRef.current = true;
+          }
+        }
+      } finally {
+        setServerSynced(true);
+        syncWithApi(false);
+      }
+    };
+
+    initializeSync();
   }, []);
 
   // Synchronisation avec la base Supabase / API — NON DESTRUCTIVE :
   // La BD sert uniquement à ajouter les entités absentes sans écraser les stocks/données en cours.
   const syncWithApi = async (isManual = false) => {
     try {
-      const res = await fetch('/api/stations?t=' + Date.now());
-      const data = await res.json();
-      if (!data.success || !Array.isArray(data.stations)) {
-        if (isManual) notifyInfo('Aucune mise à jour détectée.', 'Actualisation');
-        return;
-      }
+      // Si un snapshot serveur existe, il est la source de vérité (évite de
+      // ressusciter des cuves/pompes/employés supprimés). Sinon on importe
+      // les entités relationnelles existantes de la base.
+      if (!serverSnapshotExistsRef.current) {
+        const res = await fetch('/api/stations?t=' + Date.now());
+        const data = await res.json().catch(() => null);
 
-      // Si la BD ne retourne aucune station, on garde les données intactes
-      if (data.stations.length === 0) {
-        if (isManual) notifySuccess('Données à jour.', 'Actualisation');
-        return;
-      }
-
+        if (data?.success && Array.isArray(data.stations) && data.stations.length > 0) {
       // Ajouter les stations BD absentes (sans supprimer)
       setStations(prev => {
         const existingIds = new Set(prev.map(s => s.id));
@@ -725,6 +961,8 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
           return additions.length > 0 ? [...prev, ...additions] : prev;
         });
       }
+        }
+      }
 
       // Comptes utilisateurs : fusion non destructive avec la base (sans les mots de passe).
       try {
@@ -776,36 +1014,102 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshData = async () => {
+    try {
+      const res = await fetch('/api/state?t=' + Date.now());
+      const payload = await res.json().catch(() => null);
+      if (res.ok && payload?.success && payload.exists && payload.state) {
+        const normalized = applyServerState(payload.state);
+        serverSnapshotExistsRef.current = true;
+        lastServerUpdatedAtRef.current = payload.updatedAt || null;
+        lastServerPayloadRef.current = stableStringify(normalized);
+        hasUnsavedLocalChangesRef.current = false;
+        notifySuccess('Données actualisées avec succès', 'Actualisation');
+        return;
+      }
+    } catch (e) {
+      console.warn('Refresh state error:', e);
+    }
     await syncWithApi(true);
   };
 
-  // Sync to localStorage on change
+  // Sync to localStorage + Supabase on change
   useEffect(() => {
     if (!isClient) return;
+
+    const state: ServerStatePayload = {
+      stations,
+      tanks,
+      pumps,
+      subscribers,
+      products,
+      payments,
+      expenses,
+      employees,
+      deliveries,
+      pumpShifts,
+      invoices,
+      users,
+    };
+
+    const serialized = stableStringify(state);
+    const hasPendingServerChanges = serverSynced && serialized !== lastServerPayloadRef.current;
+    if (hasPendingServerChanges) {
+      hasUnsavedLocalChangesRef.current = true;
+    }
+
     try {
       const payload = {
+        ...state,
         currentUser,
-        users,
-        stations,
         currentStation,
         userRole,
-        tanks,
-        pumps,
-        subscribers,
-        products,
-        payments,
-        expenses,
-        employees,
-        deliveries,
-        pumpShifts,
-        invoices
+        __sync: {
+          serverUpdatedAt: lastServerUpdatedAtRef.current,
+          dirty: hasUnsavedLocalChangesRef.current,
+        },
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch (e) {
       console.warn('Failed to persist to localStorage:', e);
     }
+
+    if (!hasPendingServerChanges) return;
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/state', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state }),
+        });
+        const payload = await res.json().catch(() => null);
+        if (res.ok && payload?.success) {
+          lastServerPayloadRef.current = serialized;
+          lastServerUpdatedAtRef.current = payload.updatedAt || lastServerUpdatedAtRef.current;
+          hasUnsavedLocalChangesRef.current = false;
+          try {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+              const parsedSaved = JSON.parse(saved);
+              parsedSaved.__sync = {
+                serverUpdatedAt: lastServerUpdatedAtRef.current,
+                dirty: false,
+              };
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(parsedSaved));
+            }
+          } catch {
+            // ignore
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to sync state to server:', e);
+      }
+    }, 600);
+
+    return () => clearTimeout(timer);
   }, [
     isClient,
+    serverSynced,
     currentUser,
     users,
     stations,
@@ -822,6 +1126,40 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     pumpShifts,
     invoices
   ]);
+
+  // Récupération périodique des modifications faites depuis un autre appareil.
+  useEffect(() => {
+    if (!isClient || !serverSynced) return;
+    let cancelled = false;
+
+    const pullServerState = async () => {
+      if (cancelled) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (hasUnsavedLocalChangesRef.current) return;
+      try {
+        const res = await fetch('/api/state?t=' + Date.now());
+        const payload = await res.json().catch(() => null);
+        if (!res.ok || !payload?.success || !payload.exists || !payload.state) return;
+        const updatedAt = payload.updatedAt || null;
+        if (updatedAt && updatedAt === lastServerUpdatedAtRef.current) return;
+        const normalized = applyServerState(payload.state);
+        serverSnapshotExistsRef.current = true;
+        lastServerUpdatedAtRef.current = updatedAt;
+        lastServerPayloadRef.current = stableStringify(normalized);
+      } catch (e) {
+        // Silencieux : simple rafraîchissement en arrière-plan.
+      }
+    };
+
+    const interval = setInterval(pullServerState, 20000);
+    const onFocus = () => { pullServerState(); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [isClient, serverSynced]);
 
   // Auth Methods
   const login = async (email: string, password?: string): Promise<boolean> => {
@@ -1507,8 +1845,9 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     stationName?: string | null;
   }): UserAccountMock => {
     const targetStation = data.stationId ? stations.find(s => s.id === data.stationId) : null;
+    const localId = `usr-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
     const newUser: UserAccountMock = {
-      id: `usr-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      id: localId,
       name: data.name.trim(),
       email: data.email.trim().toLowerCase(),
       password: data.password || 'admin',
@@ -1518,11 +1857,67 @@ export function StationProvider({ children }: { children: React.ReactNode }) {
     };
 
     setUsers(prev => [...prev, newUser]);
+
+    // Persistance en base pour permettre la connexion depuis n'importe quel appareil.
+    fetch('/api/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: newUser.name,
+        email: newUser.email,
+        password: newUser.password,
+        role: newUser.role,
+        stationId: newUser.stationId,
+      }),
+    })
+      .then(async (res) => {
+        const payload = await res.json().catch(() => null);
+        if (res.ok && payload?.success && payload.user) {
+          const dbUser = payload.user;
+          setUsers(prev => prev.map(u => u.id === localId ? {
+            ...u,
+            id: dbUser.id,
+            name: dbUser.name || u.name,
+            email: dbUser.email || u.email,
+            role: dbUser.role || u.role,
+            stationId: dbUser.stationId ?? u.stationId,
+            stationName: dbUser.stationName ?? u.stationName,
+          } : u));
+          setCurrentUser(prev => prev && prev.id === localId ? {
+            ...prev,
+            id: dbUser.id,
+            name: dbUser.name || prev.name,
+            email: dbUser.email || prev.email,
+            role: dbUser.role || prev.role,
+            stationId: dbUser.stationId ?? prev.stationId,
+            stationName: dbUser.stationName ?? prev.stationName,
+          } : prev);
+        } else if (res.status === 409 || res.status === 400) {
+          notifyError(payload?.message || 'Création du compte impossible.', 'Compte utilisateur');
+        }
+      })
+      .catch((e) => console.warn('Failed to add user on server:', e));
+
     return newUser;
   };
 
   const deleteUser = (userId: string) => {
+    const target = users.find(u => u.id === userId);
     setUsers(prev => prev.filter(u => u.id !== userId));
+
+    if (target) {
+      const params = new URLSearchParams();
+      if (userId) params.set('id', userId);
+      if (target.email) params.set('email', target.email);
+      fetch(`/api/users?${params.toString()}`, { method: 'DELETE' })
+        .then(async (res) => {
+          if (!res.ok) {
+            const payload = await res.json().catch(() => null);
+            notifyError(payload?.message || 'Suppression du compte impossible en base.', 'Compte utilisateur');
+          }
+        })
+        .catch((e) => console.warn('Failed to delete user on server:', e));
+    }
   };
 
   const updateUser = async (userId: string, data: Partial<UserAccountMock>) => {
